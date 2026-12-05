@@ -75,6 +75,7 @@ final class Apps
             'repository' => $a['repository'] ?? '',
             'license' => $a['license'] ?? '',
             'categories' => $a['categories'] ?? [],
+            'kind' => $i['kind'] ?? ($a['kind'] ?? 'window'),
             'version' => $a['version'] ?? '',
             'size' => $a['downloads'][$arch]['size'] ?? 0,
             'keys' => $a['keys'] ?? [],
@@ -90,6 +91,8 @@ final class Apps
                 'system' => $i['system'],
                 'file' => $i['file'],
                 'present' => $i['present'],
+                'kind' => $i['kind'],
+                'command' => $i['command'],
                 'fromMarket' => $this->settings->GetIn('from', $id) !== null,
             ],
             'held' => $i !== null ? $this->Held($id) : null,
@@ -166,7 +169,9 @@ final class Apps
 
             chmod($file, 0755);
             $this->Progress($id, 'installing');
-            $r = Proc::Run([$file, '--install']);
+            // A console app's own options all start with --phpxe- (every other argument is the app's).
+            $console = ($m['kind'] ?? 'window') === 'console';
+            $r = Proc::Run([$file, $console ? '--phpxe-install' : '--install']);
             if ($r['code'] !== 0)
                 throw new \RuntimeException('Its install didn\'t finish: ' . ($r['out'] ?: "exit code {$r['code']}"));
             $now = $this->installed->Find($id);
@@ -177,7 +182,8 @@ final class Apps
             $this->settings->SetIn('from', $id, ['source' => $a['sourceUrl'], 'sha256' => $sig['sha256'], 'version' => $m['version'], 'at' => gmdate('Y-m-d H:i:s')]);
             $this->settings->SetIn('held', $id, $version !== null ? $m['version'] : null);
             $this->Progress($id, 'done');
-            return ['name' => (string)($m['name'] ?? $a['name']), 'version' => $m['version'], 'file' => $now['file'], 'out' => $r['out'], 'self' => $id === $this->selfId];
+            return ['name' => (string)($m['name'] ?? $a['name']), 'version' => $m['version'], 'file' => $now['file'], 'out' => $r['out'], 'self' => $id === $this->selfId,
+                'kind' => $now['kind'], 'command' => $now['command']];
         }
         catch (\Throwable $e)
         {
@@ -228,10 +234,11 @@ final class Apps
         if ($i === null)
             throw new \RuntimeException('That app isn\'t installed.');
         if ($i['system'])
-            throw new \RuntimeException("It's installed for everyone: remove it as an administrator: sudo {$i['file']} --uninstall");
+            throw new \RuntimeException("It's installed for everyone: remove it as an administrator: sudo {$i['file']} " . ($i['kind'] === 'console' ? '--phpxe-uninstall' : '--uninstall'));
         if ($i['present'])
         {
-            $r = Proc::Run(array_merge([$i['file'], '--uninstall'], $purge ? ['--purge'] : []));
+            $flags = $i['kind'] === 'console' ? ['--phpxe-uninstall', '--phpxe-purge'] : ['--uninstall', '--purge'];
+            $r = Proc::Run(array_merge([$i['file'], $flags[0]], $purge ? [$flags[1]] : []));
             if ($r['code'] !== 0)
                 throw new \RuntimeException('It didn\'t uninstall: ' . ($r['out'] ?: "exit code {$r['code']}"));
             $out = $r['out'];
@@ -259,6 +266,8 @@ final class Apps
         $i = $this->installed->Find($id);
         if ($i === null || !$i['present'])
             throw new \RuntimeException('That app isn\'t installed.');
+        if ($i['kind'] === 'console')
+            throw new \RuntimeException("{$i['name']} is a command-line app: run `{$i['command']}` in a terminal.");
         if (!Proc::Start($i['file']))
             throw new \RuntimeException('It couldn\'t be started.');
     }

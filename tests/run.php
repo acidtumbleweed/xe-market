@@ -87,17 +87,23 @@ function sign_text(string $file, array $kp, array $by = []): string
  * A stand-in app file: a shell script that installs itself the way phpxe-desktop does (installed.json in
  * $XDG_DATA_HOME/phpxe-desktop/apps/<id>/), followed by a zip with app/phpxe-desktop.json and the trailer.
  */
-function fake_app(string $file, string $id, string $version, string $name = 'Fake', bool $packed = false): void
+function fake_app(string $file, string $id, string $version, string $name = 'Fake', bool $packed = false, string $kind = 'window'): void
 {
+    // A console app's own options are --phpxe-*, it has no .desktop entry and its record says kind/command.
+    $p = $kind === 'console' ? '--phpxe-' : '--';
+    $record = $kind === 'console' ? ',"kind":"console","command":"fakecmd"' : '';
+    $listed = $kind === 'console' ? '' : '"%s"';
+    $entry = $kind === 'console' ? '/dev/null' : "\$XDG_DATA_HOME/applications/$id.desktop";
+    $listedArg = $kind === 'console' ? '' : "\"$entry\"";
     $script = <<<SH
         #!/bin/sh
         base="\$XDG_DATA_HOME/phpxe-desktop/apps/$id"
         case "\$1" in
-          --install) mkdir -p "\$base" "\$XDG_DATA_HOME/applications"; cp "\$0" "\$base/fake"; chmod 755 "\$base/fake"
-            printf '[Desktop Entry]\\nName=$name\\nComment=A fake app\\n' > "\$XDG_DATA_HOME/applications/$id.desktop"
-            printf '{"id":"$id","version":"$version","file":"%s","system":false,"files":["%s"]}' "\$base/fake" "\$XDG_DATA_HOME/applications/$id.desktop" > "\$base/installed.json"
+          {$p}install) mkdir -p "\$base" "\$XDG_DATA_HOME/applications"; cp "\$0" "\$base/fake"; chmod 755 "\$base/fake"
+            printf '[Desktop Entry]\\nName=$name\\nComment=A fake app\\n' > "$entry"
+            printf '{"id":"$id","version":"$version","file":"%s","system":false,"files":[$listed]$record}' "\$base/fake" $listedArg > "\$base/installed.json"
             echo "$name is installed"; exit 0 ;;
-          --uninstall) rm -f "\$XDG_DATA_HOME/applications/$id.desktop"; rm -rf "\$base"; echo "uninstalled \$2"; exit 0 ;;
+          {$p}uninstall) rm -f "\$XDG_DATA_HOME/applications/$id.desktop"; rm -rf "\$base"; echo "uninstalled \$2"; exit 0 ;;
         esac
         exit 0
 
@@ -113,7 +119,7 @@ function fake_app(string $file, string $id, string $version, string $name = 'Fak
     }
     else
         $z->addFromString('app/index.php', '<?php echo 1;');
-    $z->addFromString('app/phpxe-desktop.json', json_encode(['id' => $id, 'name' => $name, 'version' => $version, 'pad' => str_repeat('x', 500)]));
+    $z->addFromString('app/phpxe-desktop.json', json_encode(['id' => $id, 'name' => $name, 'version' => $version, 'kind' => $kind, 'description' => "$name does things", 'pad' => str_repeat('x', 500)]));
     $z->close();
     $zip = file_get_contents($zipFile);
     unlink($zipFile);
@@ -269,6 +275,25 @@ test('Install: checks the signature and the app, installs, pins the key; uninsta
 
     ok(str_contains($apps->Uninstall('com.example.fake', true), 'uninstalled --purge'), 'ran --uninstall --purge');
     same(null, (new Installed())->Find('com.example.fake'));
+    Http::$transport = null;
+});
+
+test('A command-line app: installed with --phpxe-install, a command instead of Open, removed with --phpxe-uninstall', function () use ($tmp) {
+    $kp = keypair();
+    fake_app("$tmp/c1", 'com.example.cli', '1.0.0', 'Cli Tool', false, 'console');
+    $files = ['https://m.example/cli' => "$tmp/c1", 'https://m.example/cli.sig' => sign_text("$tmp/c1", $kp)];
+    market_with(['id' => 'com.example.cli', 'name' => 'Cli Tool', 'kind' => 'console', 'keys' => [$kp[1]], 'downloads' => [Market::Arch() => ['url' => 'https://m.example/cli']]], $files);
+    [$apps] = apps_for("$tmp/c1d");
+    same('console', $apps->View(true)['apps'][0]['kind'], 'the listing says so');
+    $r = $apps->Install('com.example.cli');
+    same(['console', 'fakecmd'], [$r['kind'], $r['command']]);
+    $i = (new Installed())->Find('com.example.cli');
+    same(['Cli Tool', 'Cli Tool does things'], [$i['name'], $i['description']], 'name and description from its manifest');
+    $v = $apps->View()['apps'][0];
+    same(['console', 'fakecmd'], [$v['installed']['kind'], $v['installed']['command']]);
+    throws(fn() => $apps->Open('com.example.cli'), 'fakecmd');
+    ok(str_contains($apps->Uninstall('com.example.cli', true), 'uninstalled --phpxe-purge'), 'ran --phpxe-uninstall --phpxe-purge');
+    same(null, (new Installed())->Find('com.example.cli'));
     Http::$transport = null;
 });
 

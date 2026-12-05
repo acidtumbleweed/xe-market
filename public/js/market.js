@@ -68,7 +68,10 @@ function buttons(app, big = false) {
   const out = [];
   const busy = state.busy.has(app.id);
   if (busy) return [h('div', { class: 'progress', 'data-progress': app.id }, h('div', { class: 'progress-bar' }), h('span', {}, 'Starting…'))];
-  if (app.installed?.present) out.push(h('button', { type: 'button', class: hasUpdate(app) ? '' : 'primary', onclick: () => open(app) }, 'Open'));
+  if (app.installed?.present && app.installed.kind === 'console') {
+    // A command-line app has no window to open: it's a command for the terminal.
+    out.push(h('button', { type: 'button', class: hasUpdate(app) ? '' : 'primary', title: `Run ${app.installed.command} in a terminal`, onclick: () => copyCommand(app) }, 'Copy command'));
+  } else if (app.installed?.present) out.push(h('button', { type: 'button', class: hasUpdate(app) ? '' : 'primary', onclick: () => open(app) }, 'Open'));
   if (app.listed && app.state === 'available' && !app.installed?.system) {
     if (!app.installed) out.push(h('button', { type: 'button', class: 'primary', onclick: () => install(app) }, 'Install'));
     else if (hasUpdate(app)) out.push(h('button', { type: 'button', class: 'primary', onclick: () => install(app) }, 'Update'));
@@ -85,7 +88,8 @@ function card(app) {
     h('div', { class: 'card-head' }, icon(app),
       h('div', { class: 'card-title' }, h('h3', {}, app.name), h('span', { class: 'muted' }, app.publisher || app.source || (app.installed ? 'Installed here' : '')))),
     h('p', { class: 'summary' }, app.summary || app.description || ''),
-    h('div', { class: 'card-foot' }, status(app), h('span', { class: 'spacer' }), buttons(app)));
+    h('div', { class: 'card-foot' }, status(app), app.kind === 'console' ? h('span', { class: 'tag', title: 'Runs in a terminal' }, 'Command-line') : null,
+      h('span', { class: 'spacer' }), buttons(app)));
 }
 
 function visible(app) {
@@ -159,6 +163,8 @@ function details(app) {
     ['Listed by', app.source],
     ['Id', app.id],
     ['Publisher keys', app.keys.map((k) => `${k.slice(0, 12)}…${k.slice(-6)}${app.pinned.includes(k) ? ' (trusted)' : ''}`).join('\n')],
+    ['Command', app.installed?.kind === 'console' ? `${app.installed.command}  (run it in a terminal; ${app.installed.command} --help for more)` : ''],
+    ['Kind', app.kind === 'console' ? 'Command-line app (no window)' : ''],
     ['Installed at', app.installed?.file],
   ].filter(([, v]) => v);
   const links = [['Website', app.homepage], ['Source code', app.repository]].filter(([, u]) => u);
@@ -257,7 +263,7 @@ async function install(app, version) {
   poll();
   try {
     const r = await api('/api/install', version ? { id: app.id, version } : { id: app.id });
-    toast(r.self ? `${r.name} ${r.version} is installed: close xe-market and open it again to use it.` : `${r.name} ${r.version} is installed.`);
+    toast(r.self ? `${r.name} ${r.version} is installed: close xe-market and open it again to use it.` : r.kind === 'console' ? `${r.name} ${r.version} is installed: run ${r.command} in a terminal.` : `${r.name} ${r.version} is installed.`);
   } catch (e) {
     toast(`${app.name}: ${e.message}`, true);
   } finally {
@@ -280,6 +286,16 @@ async function uninstall(app) {
     toast(`${app.name} is uninstalled${purge ? ', with its data' : ''}.`);
   } catch (e) { toast(e.message, true); }
   finally { state.busy.delete(app.id); await load(); }
+}
+
+async function copyCommand(app) {
+  const cmd = app.installed.command;
+  try {
+    await navigator.clipboard.writeText(cmd);
+    toast(`Copied \`${cmd}\`: paste it in a terminal to run ${app.name}.`);
+  } catch {
+    toast(`${app.name} runs in a terminal: type ${cmd}`);
+  }
 }
 
 async function open(app) {

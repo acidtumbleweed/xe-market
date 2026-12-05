@@ -19,10 +19,14 @@ components/ → build/ by `composer build`), plain JS in public/js/market.js, se
   links only, arches `ARCHES`, text cut to size); the page builds everything with textContent (`h()` in market.js),
   never innerHTML. Icons only PNG/JPEG/WebP by magic bytes (`Apps::ImageType`), failures remembered (`.miss`).
 - **Installed apps** = phpxe-desktop's own records (`Installed`: $XDG_DATA_HOME/phpxe-desktop/apps/*/installed.json,
-  /opt/phpxe-desktop/*): keep it in step with phpxe-desktop's install.rs. Uninstall = `<file> --uninstall [--purge]`;
+  /opt/phpxe-desktop/*): keep it in step with phpxe-desktop's install.rs. Uninstall = `<file> --uninstall [--purge]` (console apps: `--phpxe-*`);
   a record whose file is gone is removed by its `files` list. System installs are never changed (sudo).
 - **Programs** = `Proc` (argv, never a shell; `Env()` drops PHPXE_* and our bundled PHP's settings, so the app being
   installed finds its own). Opening = `setsid -f`.
+- **Console apps** (phpxe-desktop `"kind": "console"`): their own options are `--phpxe-install`/`--phpxe-uninstall`/
+  `--phpxe-purge` (every other argument is the app's), chosen from the manifest (Install) or the record's `kind`
+  (Uninstall); `Installed` reads `kind`/`command` and, with no .desktop, the name from the file's manifest; `Open`
+  refuses them (the page shows Copy command). Listing `kind` is only for the card before install.
 - **HTTP** = `Http` (https only, redirects followed; tests set `Http::$transport`). Installs are one long POST
   (`ignore_user_abort`, no time limit) while the page polls GET /api/progress (<cache>/progress/<sha1 id>.json).
 - POSTs need header `X-Xe-Market: 1` and a local Host. The page has a CSP (self only).

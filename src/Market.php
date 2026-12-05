@@ -177,6 +177,7 @@ final class Market
             'icon' => self::Link($a['icon'] ?? ''),
             'license' => self::Text($a['license'] ?? '', 30),
             'categories' => array_slice(array_values(array_unique($tags)), 0, 6),
+            'kind' => ($a['kind'] ?? 'window') === 'console' ? 'console' : 'window',
             'downloads' => $downloads,
             'versions' => $versions,
         ];

@@ -21,7 +21,7 @@ final class Installed
         return $data . '/phpxe-desktop/apps';
     }
 
-    /** id => ['id', 'version', 'file', 'system', 'name', 'description', 'icon' (a file or ''), 'files'] */
+    /** id => ['id', 'version', 'file', 'system', 'name', 'description', 'icon' (a file or ''), 'files', 'present', 'kind' (window|console), 'command'] */
     public function All(): array
     {
         $out = [];
@@ -47,8 +47,19 @@ final class Installed
         if (!is_array($r) || !is_string($r['id'] ?? null) || !is_string($r['file'] ?? null))
             return null;
         $files = array_values(array_filter(is_array($r['files'] ?? null) ? $r['files'] : [], 'is_string'));
+        $kind = ($r['kind'] ?? 'window') === 'console' ? 'console' : 'window';
+        $command = is_string($r['command'] ?? null) && preg_match('~^[A-Za-z0-9._\-]{1,64}$~', $r['command']) ? $r['command'] : '';
         $name = $r['id'];
         $description = '';
+        // A console app has no menu entry: its name and description come from the file's own manifest.
+        if ($kind === 'console' && is_file($r['file']))
+            try
+            {
+                $m = Payload::Manifest($r['file']);
+                $name = is_string($m['name'] ?? null) && $m['name'] !== '' ? $m['name'] : $name;
+                $description = is_string($m['description'] ?? null) ? $m['description'] : '';
+            }
+            catch (\Throwable) {}
         $icon = '';
         foreach ($files as $f)
         {
@@ -73,6 +84,8 @@ final class Installed
             'icon' => $icon,
             'files' => $files,
             'present' => is_file($r['file']),
+            'kind' => $kind,
+            'command' => $command !== '' ? $command : basename($r['file']),
         ];
     }
 }

@@ -17,7 +17,8 @@ It offers to add itself to your applications.
 - **Discover**: every app the sources list, with search and categories. Click one for its details.
 - **Installed**: every phpxe-desktop app on this computer, however it was installed (by xe-market, by hand with
   `<app> --install`, or for everyone with `--system`). Open, update, uninstall (with or without its data).
-  **Check for updates** asks each app's signature whether a newer file is out.
+  **Check for updates** asks each app's signature whether a newer file is out. A command-line app (phpxe-desktop's
+  console apps) is installed as a command on your PATH: instead of Open it has **Copy command**, to run it in a terminal.
 - **Versions** (in an app's details): every version of it, to go back to an older one when an update goes wrong.
   An older version goes through every check below, like any install, and is **kept** there (no updates offered)
   until you choose **Let it update**. Its data stays as the newer version left it.
@@ -73,6 +74,7 @@ A market is one JSON file served over https:// (a GitHub repository's raw file w
             "icon": "https://example.com/notes.png",
             "license": "MIT",
             "categories": ["Office"],
+            "kind": "window",
             "version": "1.2.0",
             "downloads": {
                 "x86_64": { "url": "https://github.com/example/notes/releases/latest/download/notes-linux-x86_64" },
@@ -90,6 +92,8 @@ A market is one JSON file served over https:// (a GitHub repository's raw file w
   and no `version`, the list never needs changing for a new release (the signature says whether an installed copy is
   current). With `version`, updates are seen without asking anything online.
 - `icon`: PNG, JPEG or WebP over https.
+- `kind` (optional): `console` for a command-line app (phpxe-desktop's `"kind": "console"`), shown as Command-line;
+  anything else is a window app. Once installed, the file's own manifest and install record decide.
 - `requires: ["packed"]` (optional, for the whole list): installs refuse an app whose file doesn't carry its code packed.
 - **Versions**: with GitHub's `releases/latest/download/<file>` links, every release of that repository that has the
   same files (and their `.sig`) is offered as a version to go back to (asked from GitHub's API, once an hour). Elsewhere,

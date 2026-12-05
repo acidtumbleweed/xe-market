@@ -12,6 +12,12 @@ chmod +x xe-market-linux-x86_64 && ./xe-market-linux-x86_64
 
 It offers to add itself to your applications.
 
+![Discover: every app in your lists](docs/screenshots/discover.png)
+
+| | |
+|---|---|
+| ![An app's page, with its pictures](docs/screenshots/details.jpg) | ![Pictures full size](docs/screenshots/viewer.jpg) |
+
 ## What it does
 
 - **Discover**: every app the sources list, with search and categories. Click one for its details.

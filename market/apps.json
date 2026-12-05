@@ -31,7 +31,21 @@
                 "aarch64": {
                     "url": "https://github.com/acidtumbleweed/xe-developer/releases/latest/download/xe-developer-linux-aarch64"
                 }
-            }
+            },
+            "screenshots": [
+                {
+                    "url": "https://raw.githubusercontent.com/acidtumbleweed/xe-developer/main/docs/screenshots/setup.png",
+                    "caption": "Setup: phpxe-desktop, what else it needs, and your apps"
+                },
+                {
+                    "url": "https://raw.githubusercontent.com/acidtumbleweed/xe-developer/main/docs/screenshots/editor.png",
+                    "caption": "Editing an app's components, with syntax highlighting"
+                },
+                {
+                    "url": "https://raw.githubusercontent.com/acidtumbleweed/xe-developer/main/docs/screenshots/build-options.png",
+                    "caption": "Build options: which PHP, protecting the code, signing"
+                }
+            ]
         },
         {
             "id": "com.acidtumbleweed.xephoto",
@@ -102,7 +116,21 @@
                 "aarch64": {
                     "url": "https://github.com/acidtumbleweed/xe-market/releases/latest/download/xe-market-linux-aarch64"
                 }
-            }
+            },
+            "screenshots": [
+                {
+                    "url": "https://raw.githubusercontent.com/acidtumbleweed/xe-market/main/docs/screenshots/discover.png",
+                    "caption": "Discover: every app in your lists"
+                },
+                {
+                    "url": "https://raw.githubusercontent.com/acidtumbleweed/xe-market/main/docs/screenshots/details.jpg",
+                    "caption": "An app's page, with its pictures"
+                },
+                {
+                    "url": "https://raw.githubusercontent.com/acidtumbleweed/xe-market/main/docs/screenshots/viewer.jpg",
+                    "caption": "Pictures full size"
+                }
+            ]
         },
         {
             "id": "com.acidtumbleweed.xedeploy",
@@ -128,7 +156,21 @@
                 "aarch64": {
                     "url": "https://github.com/acidtumbleweed/xe-deploy/releases/latest/download/xe-deploy-linux-aarch64"
                 }
-            }
+            },
+            "screenshots": [
+                {
+                    "url": "https://raw.githubusercontent.com/acidtumbleweed/xe-deploy/main/docs/screenshots/projects.png",
+                    "caption": "Your apps and their latest releases"
+                },
+                {
+                    "url": "https://raw.githubusercontent.com/acidtumbleweed/xe-deploy/main/docs/screenshots/project.png",
+                    "caption": "One project: what changed since its last release, how it's released, its releases"
+                },
+                {
+                    "url": "https://raw.githubusercontent.com/acidtumbleweed/xe-deploy/main/docs/screenshots/release.png",
+                    "caption": "Releasing: every check before the tag goes out"
+                }
+            ]
         },
         {
             "id": "com.acidtumbleweed.xeagent",

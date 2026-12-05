@@ -58,7 +58,25 @@
                 "aarch64": {
                     "url": "https://github.com/acidtumbleweed/xe-photo/releases/latest/download/xe-photo-linux-aarch64"
                 }
-            }
+            },
+            "screenshots": [
+                {
+                    "url": "https://raw.githubusercontent.com/acidtumbleweed/xe-photo/main/docs/screenshots/edit.jpg",
+                    "caption": "Editing a RAW photo: a template, then your own sliders"
+                },
+                {
+                    "url": "https://raw.githubusercontent.com/acidtumbleweed/xe-photo/main/docs/screenshots/template.jpg",
+                    "caption": "Templates, applied by amount"
+                },
+                {
+                    "url": "https://raw.githubusercontent.com/acidtumbleweed/xe-photo/main/docs/screenshots/zoom.jpg",
+                    "caption": "100%, developed from the full RAW file"
+                },
+                {
+                    "url": "https://raw.githubusercontent.com/acidtumbleweed/xe-photo/main/docs/screenshots/card.png",
+                    "caption": "A memory card's photos, by day"
+                }
+            ]
         },
         {
             "id": "com.acidtumbleweed.xemarket",
@@ -136,7 +154,29 @@
                 "aarch64": {
                     "url": "https://github.com/acidtumbleweed/xe-agent/releases/latest/download/xe-agent-linux-aarch64"
                 }
-            }
+            },
+            "screenshots": [
+                {
+                    "url": "https://raw.githubusercontent.com/acidtumbleweed/xe-agent/main/docs/screenshots/overview.png",
+                    "caption": "Today: what was spent, and your agents in their effort lanes"
+                },
+                {
+                    "url": "https://raw.githubusercontent.com/acidtumbleweed/xe-agent/main/docs/screenshots/agents.png",
+                    "caption": "Agents by effort level, in priority order"
+                },
+                {
+                    "url": "https://raw.githubusercontent.com/acidtumbleweed/xe-agent/main/docs/screenshots/app.png",
+                    "caption": "An app's limits and tasks: you choose the effort each runs at"
+                },
+                {
+                    "url": "https://raw.githubusercontent.com/acidtumbleweed/xe-agent/main/docs/screenshots/activity.png",
+                    "caption": "Every request: which agent answered, at what effort, what it cost"
+                },
+                {
+                    "url": "https://raw.githubusercontent.com/acidtumbleweed/xe-agent/main/docs/screenshots/overview-dark.png",
+                    "caption": "In the dark"
+                }
+            ]
         }
     ]
 }

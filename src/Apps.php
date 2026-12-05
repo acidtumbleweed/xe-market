@@ -85,6 +85,8 @@ final class Apps
             'state' => $state,
             'why' => $why,
             'icon' => $i !== null && $i['icon'] !== '' || ($a['icon'] ?? '') !== '',
+            // Captions only: the pictures come through /screenshot?id=&n= (the page loads nothing from elsewhere).
+            'screenshots' => array_column($a['screenshots'] ?? [], 'caption'),
             'self' => $id === $this->selfId,
             'installed' => $i === null ? null : [
                 'version' => $i['version'],
@@ -396,23 +398,36 @@ final class Apps
         if ($i !== null && $i['icon'] !== '')
             return ['file' => $i['icon'], 'type' => 'image/png'];
         $a = $this->market->Apps()[$id] ?? null;
-        if ($a === null || $a['icon'] === '')
-            return null;
-        $file = $this->cacheDir . '/icons/' . sha1($a['icon']);
+        return $a === null || $a['icon'] === '' ? null : $this->Image($a['icon'], 'icons', 1_000_000);
+    }
+
+    /** The listing's $n-th screenshot (fetched once, PNG/JPEG/WebP only, at most SCREENSHOT_BYTES). */
+    public function Screenshot(string $id, int $n): ?array
+    {
+        $url = $this->market->Apps()[$id]['screenshots'][$n]['url'] ?? '';
+        return $url === '' ? null : $this->Image($url, 'screenshots', self::SCREENSHOT_BYTES);
+    }
+
+    public const SCREENSHOT_BYTES = 6_000_000;
+
+    /** A picture from a listing, kept in <cache>/<folder>; one that couldn't be had isn't asked for again for a while. */
+    private function Image(string $url, string $folder, int $max): ?array
+    {
+        $file = $this->cacheDir . "/$folder/" . sha1($url);
         if (!is_file($file))
         {
-            // One that couldn't be had isn't asked for again for a while (each try can wait for a timeout).
+            // Each try can wait for a timeout.
             if (time() - (int)@filemtime("$file.miss") < Market::FRESH)
                 return null;
             @mkdir(dirname($file), 0775, true);
-            $body = Http::Get($a['icon'], 1_000_000, 8);
-            if ($body === null || self::ImageType($body) === null)
+            $body = Http::Get($url, $max, $folder === 'icons' ? 8 : 20);
+            if ($body === null || strlen($body) > $max || self::ImageType($body) === null)
             {
                 @touch("$file.miss");
                 return null;
             }
-            @mkdir(dirname($file), 0775, true);
-            file_put_contents($file, $body);
+            file_put_contents("$file.tmp", $body);
+            rename("$file.tmp", $file);
         }
         $type = self::ImageType((string)file_get_contents($file, false, null, 0, 16));
         return $type === null ? null : ['file' => $file, 'type' => $type];

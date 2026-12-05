@@ -17,6 +17,7 @@ final class Market
     public const ARCHES = ['x86_64', 'aarch64'];
     public const MAX_KEYS = 4;
     public const MAX_VERSIONS = 30;
+    public const MAX_SCREENSHOTS = 8;
 
     public function __construct(private Settings $settings, private string $cacheDir)
     {
@@ -163,6 +164,14 @@ final class Market
         foreach (is_array($a['categories'] ?? null) ? $a['categories'] : [] as $t)
             if (is_string($t) && preg_match('~^[A-Za-z][A-Za-z0-9 \-]{0,24}$~', $t = trim($t)))
                 $tags[] = $t;
+        // "screenshots": [{url, caption}] (or plain URLs), https only; fetched and checked like icons (Apps::Screenshot).
+        $shots = [];
+        foreach (is_array($a['screenshots'] ?? null) ? $a['screenshots'] : [] as $sh)
+        {
+            $url = self::Link(is_array($sh) ? ($sh['url'] ?? '') : $sh);
+            if ($url !== '' && count($shots) < self::MAX_SCREENSHOTS)
+                $shots[] = ['url' => $url, 'caption' => is_array($sh) ? self::Text($sh['caption'] ?? '', 140) : ''];
+        }
         $version = self::Text($a['version'] ?? '', 30);
         return [
             'id' => $id,
@@ -175,6 +184,7 @@ final class Market
             'homepage' => self::Link($a['homepage'] ?? ''),
             'repository' => self::Link($a['repository'] ?? ''),
             'icon' => self::Link($a['icon'] ?? ''),
+            'screenshots' => $shots,
             'license' => self::Text($a['license'] ?? '', 30),
             'categories' => array_slice(array_values(array_unique($tags)), 0, 6),
             'kind' => ($a['kind'] ?? 'window') === 'console' ? 'console' : 'window',

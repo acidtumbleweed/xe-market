@@ -8,6 +8,7 @@
  *   GET  /api/versions?id=    a listed app's versions (to go back to an older one)
  *   GET  /api/progress?id=    how an install is going
  *   GET  /icon?id=            an app's icon
+ *   GET  /screenshot?id=&n=   a listed app's screenshot
  *   POST /api/install (version = a chosen one, held there)|unhold|uninstall|open|trust|updates, /api/sources/add|remove|move|reset
  *
  * POSTs need header X-Xe-Market: 1 and a local Host (another site can't send that without asking first).
@@ -107,9 +108,10 @@ if ($path === '/api/versions')
 if ($path === '/api/progress')
     json_out($apps->ReadProgress((string)($_GET['id'] ?? '')) ?? ['stage' => '']);
 
-if ($path === '/icon')
+if ($path === '/icon' || $path === '/screenshot')
 {
-    $icon = $apps->Icon((string)($_GET['id'] ?? ''));
+    $id = (string)($_GET['id'] ?? '');
+    $icon = $path === '/icon' ? $apps->Icon($id) : $apps->Screenshot($id, max(0, (int)($_GET['n'] ?? 0)));
     if ($icon === null)
     {
         http_response_code(404);

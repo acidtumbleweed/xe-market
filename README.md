@@ -72,6 +72,10 @@ A market is one JSON file served over https:// (a GitHub repository's raw file w
             "homepage": "https://example.com/notes",
             "repository": "https://github.com/example/notes",
             "icon": "https://example.com/notes.png",
+            "screenshots": [
+                { "url": "https://example.com/notes-1.png", "caption": "Your notes, side by side" },
+                "https://example.com/notes-2.png"
+            ],
             "license": "MIT",
             "categories": ["Office"],
             "kind": "window",
@@ -92,6 +96,9 @@ A market is one JSON file served over https:// (a GitHub repository's raw file w
   and no `version`, the list never needs changing for a new release (the signature says whether an installed copy is
   current). With `version`, updates are seen without asking anything online.
 - `icon`: PNG, JPEG or WebP over https.
+- `screenshots` (optional): up to 8, each `{url, caption}` or just the URL; PNG, JPEG or WebP over https, at most 6 MB
+  each. They're shown in the app's details (click one for the viewer). xe-market fetches them itself, so the page
+  never loads anything from elsewhere; one that isn't an image is left out. About 1600–2400 px wide reads well.
 - `kind` (optional): `console` for a command-line app (phpxe-desktop's `"kind": "console"`), shown as Command-line;
   anything else is a window app. Once installed, the file's own manifest and install record decide.
 - `requires: ["packed"]` (optional, for the whole list): installs refuse an app whose file doesn't carry its code packed.
@@ -135,11 +142,11 @@ phpxe-desktop's data and cache folders).
 
 | Path | What |
 | --- | --- |
-| `public/index.php` | The front controller: the page, `/api/*`, `/icon` |
+| `public/index.php` | The front controller: the page, `/api/*`, `/icon`, `/screenshot` |
 | `public/js/market.js`, `public/app.css` | The page (Discover, Installed, Sources, details, progress) |
 | `pages/`, `components/` | phpxe templates (`composer build` → `build/`) |
 | `src/Market.php` | Sources, reading and cleaning lists (`Clean()`), the bundled copy |
-| `src/Apps.php` | Install (every check above), uninstall, open, trust a new key, updates, progress, icons |
+| `src/Apps.php` | Install (every check above), uninstall, open, trust a new key, updates, progress, icons and screenshots |
 | `src/Signature.php` | phpxe-desktop's `.sig` format, checked with sodium (sodium_compat when missing) |
 | `src/Payload.php` | Reads an app file's `phpxe-desktop.json` without running it |
 | `src/Installed.php` | The apps on this computer (phpxe-desktop's `installed.json` records) |

@@ -175,12 +175,79 @@ function details(app) {
     app.why ? h('p', { class: 'note' }, app.why) : null,
     app.installed?.system ? h('p', { class: 'note' }, 'It\'s installed for everyone on this computer, so only an administrator can update or remove it.') : null,
     app.self && app.installed ? h('p', { class: 'muted small' }, 'This is xe-market itself: after an update, close it and open it again.') : null,
+    gallery(app),
     app.description ? h('p', { class: 'description' }, app.description) : null,
     h('dl', { class: 'facts' }, facts.flatMap(([k, v]) => [h('dt', {}, k), h('dd', {}, v)])),
     links.length ? h('p', { class: 'links' }, links.map(([k, u]) => h('a', { href: u, target: '_blank', rel: 'noopener' }, k))) : null,
     app.categories.length ? h('p', {}, app.categories.map((c) => h('span', { class: 'tag' }, c))) : null,
     app.listed && app.state === 'available' && !app.installed?.system ? versionsBox(app) : null));
   pane.hidden = false;
+}
+
+// Screenshots: one big picture and a strip to choose another; a click on the big one opens the viewer. Pictures that
+// can't be had (not an image, gone) drop out; with none left the gallery goes.
+const shotUrl = (app, i) => `/screenshot?id=${encodeURIComponent(app.id)}&n=${i}`;
+
+function gallery(app) {
+  const shots = (app.screenshots || []).map((caption, i) => ({ caption, i }));
+  if (!shots.length) return null;
+  const main = h('img', { class: 'shot-main', alt: shots[0].caption || `${app.name}, screenshot`, src: shotUrl(app, 0) });
+  const caption = h('figcaption', { class: 'muted small' }, shots[0].caption);
+  let current = shots[0];
+  const show = (s) => {
+    current = s;
+    main.src = shotUrl(app, s.i);
+    main.alt = s.caption || `${app.name}, screenshot`;
+    caption.textContent = s.caption;
+    $$('.shot-thumb', box).forEach((b) => b.classList.toggle('active', b.dataset.n === String(s.i)));
+  };
+  const thumbs = shots.length > 1 ? h('div', { class: 'shot-strip' }, shots.map((s) => {
+    const img = h('img', { src: shotUrl(app, s.i), alt: '', loading: 'lazy' });
+    const b = h('button', { type: 'button', class: `shot-thumb${s.i === 0 ? ' active' : ''}`, 'data-n': s.i, title: s.caption || `Screenshot ${s.i + 1}`, onclick: () => show(s) }, img);
+    img.addEventListener('error', () => { b.remove(); drop(s); });
+    return b;
+  })) : null;
+  const drop = (s) => {
+    shots.splice(shots.indexOf(s), 1);
+    if (!shots.length) return box.remove();
+    if (current === s) show(shots[0]);
+  };
+  main.addEventListener('error', () => drop(current));
+  const box = h('figure', { class: 'gallery' },
+    h('button', { type: 'button', class: 'shot-open', title: 'See it bigger', onclick: () => viewer(app, shots, shots.indexOf(current)) }, main),
+    caption, thumbs);
+  return box;
+}
+
+function viewer(app, shots, at) {
+  const v = $('[data-viewer]');
+  const img = h('img', { alt: '' });
+  const caption = h('div', { class: 'viewer-caption' });
+  const count = h('span', { class: 'muted small' });
+  const go = (i) => {
+    at = (i + shots.length) % shots.length;
+    img.src = shotUrl(app, shots[at].i);
+    img.alt = shots[at].caption || `${app.name}, screenshot ${at + 1}`;
+    caption.replaceChildren(h('b', {}, app.name), shots[at].caption ? ` · ${shots[at].caption}` : '', ' ', count);
+    count.textContent = shots.length > 1 ? `${at + 1} of ${shots.length}` : '';
+  };
+  const many = shots.length > 1;
+  v.replaceChildren(h('div', { class: 'viewer-box', role: 'dialog', 'aria-label': `${app.name}: screenshots`, onclick: (e) => { if (e.target === e.currentTarget) closeViewer(); } },
+    h('button', { type: 'button', class: 'close', 'aria-label': 'Close', onclick: closeViewer }, '×'),
+    many ? h('button', { type: 'button', class: 'nav prev', 'aria-label': 'Previous', onclick: () => go(at - 1) }, '‹') : null,
+    img,
+    many ? h('button', { type: 'button', class: 'nav next', 'aria-label': 'Next', onclick: () => go(at + 1) }, '›') : null,
+    caption));
+  v.go = (d) => many && go(at + d);
+  go(at);
+  v.hidden = false;
+  $('.close', v).focus();
+}
+
+function closeViewer() {
+  const v = $('[data-viewer]');
+  v.hidden = true;
+  v.replaceChildren();
 }
 
 // Older versions, to go back to one: the same checks as any install, and it's kept there until "Let it update".
@@ -355,7 +422,17 @@ $('[data-add-source]').addEventListener('submit', async (e) => {
 });
 $('[data-reset-sources]').addEventListener('click', () => sourceAction('reset', {}));
 $('[data-details]').addEventListener('click', (e) => { if (e.target === e.currentTarget) closeDetails(); });
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeDetails(); });
+document.addEventListener('keydown', (e) => {
+  const v = $('[data-viewer]');
+  if (!v.hidden) {
+    if (e.key === 'Escape') closeViewer();
+    else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') v.go(e.key === 'ArrowLeft' ? -1 : 1);
+    else return;
+    e.preventDefault();
+    return;
+  }
+  if (e.key === 'Escape') closeDetails();
+});
 
 await load();
 checkUpdates(true);

@@ -522,6 +522,40 @@ test('Icons: only real images are kept', function () {
     same(null, Apps::ImageType('<svg onload="x">'));
 });
 
+test('Screenshots: cleaned (https, captions, at most 8), only real images served, a miss remembered', function () use ($tmp) {
+    $png = "\x89PNG\r\n\x1a\n" . str_repeat('x', 100);
+    $clean = Market::Clean(['id' => 'com.example.s', 'name' => 'S', 'downloads' => ['x86_64' => ['url' => 'https://e.com/s']], 'screenshots' => [
+        ['url' => 'https://e.com/1.png', 'caption' => str_repeat('c', 300)], 'https://e.com/2.png', ['url' => 'http://e.com/3.png'],
+        'javascript:alert(1)', ['url' => 'https://e.com/svg', 'caption' => 'an svg'], ...array_fill(0, 10, 'https://e.com/more.png')]]);
+    same(Market::MAX_SCREENSHOTS, count($clean['screenshots']));
+    same(['https://e.com/1.png', 'https://e.com/2.png', 'https://e.com/svg'], array_slice(array_column($clean['screenshots'], 'url'), 0, 3));
+    same(140, mb_strlen($clean['screenshots'][0]['caption']));
+    same('', $clean['screenshots'][1]['caption']);
+    same([], Market::Clean(['id' => 'a.b', 'name' => 'B', 'downloads' => ['x86_64' => ['url' => 'https://e.com/b']], 'screenshots' => 'https://e.com/1.png'])['screenshots']);
+
+    $asked = [];
+    $files = ['https://e.com/1.png' => $png, 'https://e.com/svg' => '<svg onload="x">'];
+    market_with(['id' => 'com.example.s', 'name' => 'S', 'downloads' => ['x86_64' => ['url' => 'https://e.com/s']],
+        'screenshots' => [['url' => 'https://e.com/1.png', 'caption' => 'One'], 'https://e.com/svg', 'https://e.com/gone.png']], $files);
+    $inner = Http::$transport;
+    Http::$transport = function ($url) use ($inner, &$asked) { $asked[] = $url; return $inner($url); };
+    [$apps] = apps_for("$tmp/shots");
+    $row = array_values(array_filter($apps->View()["apps"], fn($a) => $a['id'] === 'com.example.s'))[0];
+    same(['One', '', ''], $row['screenshots'], 'the page gets captions, never the addresses');
+    $one = $apps->Screenshot('com.example.s', 0);
+    same('image/png', $one['type']);
+    same($png, file_get_contents($one['file']));
+    same(null, $apps->Screenshot('com.example.s', 1), 'not an image');
+    same(null, $apps->Screenshot('com.example.s', 2), 'gone');
+    same(null, $apps->Screenshot('com.example.s', 9), 'no such screenshot');
+    same(null, $apps->Screenshot('com.example.none', 0), 'no such app');
+    $asked = [];
+    $apps->Screenshot('com.example.s', 0);
+    $apps->Screenshot('com.example.s', 1);
+    same([], array_values(array_filter($asked, fn($u) => !str_ends_with($u, 'apps.json'))), 'kept, and a miss isn\'t asked again');
+    Http::$transport = null;
+});
+
 // A real app, built and signed by phpxe-desktop, installed and uninstalled.
 $tool = getenv('PHPXE_DESKTOP') ?: trim((string)shell_exec('command -v phpxe-desktop 2>/dev/null'));
 if ($tool !== '' && is_executable($tool) && str_contains((string)shell_exec(escapeshellarg($tool) . ' --help 2>&1'), 'sign'))

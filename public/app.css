@@ -92,7 +92,7 @@ input:focus-visible, button:focus-visible, .card:focus-visible { outline: 2px so
 .add-source input { flex: 1; min-width: 240px; }
 
 .details { position: fixed; inset: 0; background: rgb(0 0 0 / 0.45); display: flex; justify-content: flex-end; }
-.details-box { position: relative; width: min(520px, 100%); height: 100%; overflow: auto; background: var(--panel); border-left: 1px solid var(--line); padding: 24px; display: flex; flex-direction: column; gap: 14px; }
+.details-box { position: relative; width: min(600px, 100%); height: 100%; overflow: auto; background: var(--panel); border-left: 1px solid var(--line); padding: 24px; display: flex; flex-direction: column; gap: 14px; }
 .details-box .icon { width: 64px; height: 64px; border-radius: 14px; }
 .details-box .close { position: absolute; top: 12px; right: 12px; background: none; border: 0; font-size: 22px; line-height: 1; }
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
@@ -117,3 +117,26 @@ input:focus-visible, button:focus-visible, .card:focus-visible { outline: 2px so
 .version-list { list-style: none; margin: 8px 0; padding: 0; }
 .version { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
 .version:last-child { border-bottom: 0; }
+
+/* Screenshots (details pane) and the viewer. */
+.gallery { margin: 0; display: flex; flex-direction: column; gap: 6px; }
+.gallery button { padding: 0; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--raise); cursor: zoom-in; display: block; }
+.shot-open { width: 100%; }
+.shot-main { display: block; width: 100%; aspect-ratio: 16 / 10; object-fit: contain; background: var(--raise); }
+.gallery figcaption:empty { display: none; }
+.shot-strip { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; }
+.shot-strip .shot-thumb { flex: 0 0 96px; cursor: pointer; opacity: 0.7; }
+.shot-strip .shot-thumb.active { opacity: 1; border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.shot-strip .shot-thumb:hover, .shot-strip .shot-thumb:focus-visible { opacity: 1; }
+.shot-strip img { display: block; width: 96px; height: 60px; object-fit: cover; object-position: top left; }
+.viewer { position: fixed; inset: 0; z-index: 5; background: rgb(0 0 0 / 0.85); }
+.viewer-box { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 48px 64px 64px; }
+.viewer-box img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 6px; box-shadow: 0 8px 40px rgb(0 0 0 / 0.5); background: var(--panel); }
+.viewer-box .close { position: absolute; top: 10px; right: 14px; background: none; border: 0; color: #fff; font-size: 30px; line-height: 1; }
+.viewer-box .nav { position: absolute; top: 50%; transform: translateY(-50%); width: 44px; height: 64px; font-size: 34px; line-height: 1; color: #fff; background: rgb(255 255 255 / 0.1); border: 0; border-radius: 8px; }
+.viewer-box .nav:hover { background: rgb(255 255 255 / 0.2); }
+.viewer-box .prev { left: 10px; }
+.viewer-box .next { right: 10px; }
+.viewer-caption { position: absolute; left: 0; right: 0; bottom: 18px; text-align: center; color: #fff; padding: 0 16px; }
+.viewer-caption .muted { color: #c9cdd3; margin-left: 6px; }
+@media (max-width: 760px) { .viewer-box { padding: 44px 8px 64px; } .viewer-box .nav { width: 36px; } }

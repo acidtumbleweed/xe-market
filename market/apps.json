@@ -3,7 +3,9 @@
     "name": "xe-market",
     "description": "The phpxe-desktop apps made alongside phpxe-desktop, each signed by its publisher.",
     "homepage": "https://github.com/acidtumbleweed/xe-market",
-    "requires": ["packed"],
+    "requires": [
+        "packed"
+    ],
     "apps": [
         {
             "id": "com.acidtumbleweed.xedeveloper",
@@ -107,6 +109,32 @@
                 },
                 "aarch64": {
                     "url": "https://github.com/acidtumbleweed/xe-deploy/releases/latest/download/xe-deploy-linux-aarch64"
+                }
+            }
+        },
+        {
+            "id": "com.acidtumbleweed.xeagent",
+            "name": "xe-agent",
+            "summary": "One local gateway for your apps' AI requests, with your agents, budgets and limits.",
+            "description": "Your apps ask xe-agent; it picks which of your agents answers, at what effort, within the daily budgets you set. Agents are a model, your API key, an effort level and a daily budget (start with Claude). New apps wait until you allow them; each gets daily limits and per-task effort you can change. Apps never see your keys. It starts at login, lives in the tray, and only talks to your AI provider.",
+            "publisher": "acidtumbleweed",
+            "keys": [
+                "a691a0359ebc16447cc4d515aaae7cdacd975dac9879ca2dcb6aca55b680cb65",
+                "262f6be98880bbfe4cb7989ef591baaf91a5d389d44825935d228fd8b6aaec9b"
+            ],
+            "homepage": "https://github.com/acidtumbleweed/xe-agent",
+            "repository": "https://github.com/acidtumbleweed/xe-agent",
+            "icon": "https://raw.githubusercontent.com/acidtumbleweed/xe-agent/main/icon.png",
+            "license": "MIT",
+            "categories": [
+                "Utility"
+            ],
+            "downloads": {
+                "x86_64": {
+                    "url": "https://github.com/acidtumbleweed/xe-agent/releases/latest/download/xe-agent-linux-x86_64"
+                },
+                "aarch64": {
+                    "url": "https://github.com/acidtumbleweed/xe-agent/releases/latest/download/xe-agent-linux-aarch64"
                 }
             }
         }

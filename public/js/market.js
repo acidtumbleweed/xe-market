@@ -34,7 +34,7 @@ function toast(text, bad = false) {
   toastTimer = setTimeout(() => (t.hidden = true), bad ? 9000 : 4000);
 }
 
-const state = { data: null, tab: 'discover', category: '', query: '', busy: new Set(), updates: {} };
+const state = { data: null, tab: 'discover', category: '', query: '', busy: new Set(), updates: {}, checking: true };
 
 function size(bytes) {
   if (!bytes) return '';
@@ -64,14 +64,17 @@ function status(app) {
   return null;
 }
 
+// Open waits until we know whether there's an update, so nobody opens an old version by accident.
+const CHECKING = 'Checking for an update first…';
+
 function buttons(app, big = false) {
   const out = [];
   const busy = state.busy.has(app.id);
   if (busy) return [h('div', { class: 'progress', 'data-progress': app.id }, h('div', { class: 'progress-bar' }), h('span', {}, 'Starting…'))];
   if (app.installed?.present && app.installed.kind === 'console') {
     // A command-line app has no window to open: it's a command for the terminal.
-    out.push(h('button', { type: 'button', class: hasUpdate(app) ? '' : 'primary', title: `Run ${app.installed.command} in a terminal`, onclick: () => copyCommand(app) }, 'Copy command'));
-  } else if (app.installed?.present) out.push(h('button', { type: 'button', class: hasUpdate(app) ? '' : 'primary', onclick: () => open(app) }, 'Open'));
+    out.push(h('button', { type: 'button', class: hasUpdate(app) ? '' : 'primary', disabled: state.checking, title: state.checking ? CHECKING : `Run ${app.installed.command} in a terminal`, onclick: () => copyCommand(app) }, 'Copy command'));
+  } else if (app.installed?.present) out.push(h('button', { type: 'button', class: hasUpdate(app) ? '' : 'primary', disabled: state.checking, title: state.checking ? CHECKING : null, onclick: () => open(app) }, 'Open'));
   if (app.listed && app.state === 'available' && !app.installed?.system) {
     if (!app.installed) out.push(h('button', { type: 'button', class: 'primary', onclick: () => install(app) }, 'Install'));
     else if (hasUpdate(app)) out.push(h('button', { type: 'button', class: 'primary', onclick: () => install(app) }, 'Update'));
@@ -384,6 +387,8 @@ async function trust(app) {
 async function checkUpdates(quiet = false) {
   const b = $('[data-check-updates]');
   b.disabled = true;
+  state.checking = true;
+  render();
   try {
     const r = await api('/api/updates', {});
     state.updates = r.updates || {};
@@ -391,7 +396,11 @@ async function checkUpdates(quiet = false) {
     const n = state.data.apps.filter(hasUpdate).length;
     if (!quiet) toast(n ? `${n} update${n > 1 ? 's' : ''} out.` : 'Everything is up to date.');
   } catch (e) { if (!quiet) toast(e.message, true); }
-  finally { b.disabled = false; }
+  finally {
+    b.disabled = false;
+    state.checking = false;
+    render();
+  }
 }
 
 async function load(fresh = false) {
@@ -434,5 +443,9 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') closeDetails();
 });
 
+// Every time it opens: what was read before at once, then the sources read again, then whether anything has an update.
 await load();
+$('[data-refresh]').disabled = true;
+await load(true);
+$('[data-refresh]').disabled = false;
 checkUpdates(true);

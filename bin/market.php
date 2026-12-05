@@ -3,9 +3,12 @@
 /*
  * Looking after an apps list (market/apps.json or your own):
  *
- *   php bin/market.php check [file]   reads every app's signatures online: is each signed by the key the list names?
- *   php bin/market.php keys [file]    fills in the "key" of apps that have none, from their published .sig files
- *                                     (do this once, after a publisher's first signed release; check it with them)
+ *   php bin/market.php check [file]   reads every app's signatures online: is each signed by (or vouched for by) a
+ *                                     key the list names? Warns about apps with one key only (no backup key).
+ *   php bin/market.php keys [file] [--backup <public key>]
+ *                                     fills in the "keys" of apps that have none, from their published .sig files
+ *                                     (do this once, after a publisher's first signed release; check it with them),
+ *                                     and adds --backup to every app whose signing key it fills in or already lists
  *
  * file defaults to market/apps.json. Exits 1 when check finds a problem.
  */
@@ -16,10 +19,22 @@ use XeMarket\Signature;
 
 require __DIR__ . '/../vendor/autoload.php';
 
-[, $cmd, $file] = $argv + [null, '', dirname(__DIR__) . '/market/apps.json'];
+$args = array_slice($argv, 1);
+$backup = '';
+if (($i = array_search('--backup', $args, true)) !== false)
+{
+    $backup = strtolower((string)($args[$i + 1] ?? ''));
+    array_splice($args, $i, 2);
+    if (!Signature::ValidKey($backup))
+    {
+        fwrite(STDERR, "--backup takes a public key (64 hex characters: phpxe-desktop key public <backup key file>).\n");
+        exit(2);
+    }
+}
+[$cmd, $file] = $args + ['', dirname(__DIR__) . '/market/apps.json'];
 if (!in_array($cmd, ['check', 'keys'], true))
 {
-    fwrite(STDERR, "Usage: php bin/market.php check|keys [apps.json]\n");
+    fwrite(STDERR, "Usage: php bin/market.php check [apps.json] | keys [apps.json] [--backup <public key>]\n");
     exit(2);
 }
 $data = json_decode((string)@file_get_contents($file), true);
@@ -40,7 +55,7 @@ foreach ($data['apps'] as $n => $raw)
         $problems++;
         continue;
     }
-    $keys = [];
+    $signers = [];
     foreach ($a['downloads'] as $arch => $d)
     {
         $text = Http::Get($d['sig'], Signature::MAX_BYTES);
@@ -58,10 +73,11 @@ foreach ($data['apps'] as $n => $raw)
             $problems++;
             continue;
         }
-        $keys[$sig['key']] = true;
-        if ($a['key'] !== '' && $sig['key'] !== $a['key'])
+        $signers[$sig['key']] = true;
+        $vouched = Signature::Vouched($sig);
+        if ($a['keys'] && !array_intersect($vouched, $a['keys']))
         {
-            echo "✗ {$a['name']} ($arch): signed by {$sig['key']}, the list says {$a['key']}\n";
+            echo "✗ {$a['name']} ($arch): signed by {$sig['key']}, which no key in the list is or vouches for\n";
             $problems++;
         }
         elseif ($d['sha256'] !== '' && $d['sha256'] !== $sig['sha256'])
@@ -70,22 +86,27 @@ foreach ($data['apps'] as $n => $raw)
             $problems++;
         }
         else
-            echo "✓ {$a['name']} ($arch): signed" . ($a['key'] === '' ? " by {$sig['key']}" : '') . "\n";
+            echo "✓ {$a['name']} ($arch): signed by {$sig['key']}" . (count($vouched) > 1 ? ' (vouched for by ' . implode(', ', array_slice($vouched, 1)) . ')' : '') . "\n";
     }
-    if ($a['key'] === '')
+    $keys = $a['keys'];
+    if (!$keys && $cmd === 'keys' && count($signers) === 1)
+        $keys = [array_key_first($signers)];
+    if ($keys && $backup !== '' && $cmd === 'keys' && !in_array($backup, $keys, true))
+        $keys[] = $backup;
+    if ($keys !== $a['keys'])
     {
-        if ($cmd === 'keys' && count($keys) === 1)
-        {
-            $data['apps'][$n]['key'] = array_key_first($keys);
-            $changed = true;
-            echo "  → key set for {$a['name']}\n";
-        }
-        else
-        {
-            echo "! {$a['name']}: no key in the list, so it can't be installed\n";
-            $problems += $cmd === 'check' ? 1 : 0;
-        }
+        unset($data['apps'][$n]['key']);
+        $data['apps'][$n]['keys'] = $keys;
+        $changed = true;
+        echo "  → keys for {$a['name']}: " . implode(', ', $keys) . "\n";
     }
+    if (!$keys)
+    {
+        echo "! {$a['name']}: no keys in the list, so it can't be installed\n";
+        $problems += $cmd === 'check' ? 1 : 0;
+    }
+    elseif (count($keys) === 1)
+        echo "! {$a['name']}: one key only: add a backup key (keys --backup <public key>) so a lost key can be replaced\n";
 }
 if ($changed)
 {

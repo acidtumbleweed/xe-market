@@ -72,11 +72,15 @@ function keypair(): array
     return [sodium_crypto_sign_secretkey($kp), bin2hex(sodium_crypto_sign_publickey($kp))];
 }
 
-function sign_text(string $file, array $kp): string
+/** A .sig for $file by $kp, endorsed by each of $by (what `phpxe-desktop key endorse` makes). */
+function sign_text(string $file, array $kp, array $by = []): string
 {
     $sha = hash_file('sha256', $file);
     $sig = sodium_crypto_sign_detached(Signature::Message($sha), $kp[0]);
-    return Signature::HEADER . "\nkey {$kp[1]}\nsha256 $sha\nsig " . bin2hex($sig) . "\n";
+    $out = Signature::HEADER . "\nkey {$kp[1]}\nsha256 $sha\nsig " . bin2hex($sig) . "\n";
+    foreach ($by as $e)
+        $out .= "endorsed-by {$e[1]} " . bin2hex(sodium_crypto_sign_detached(Signature::EndorseMessage($kp[1]), $e[0])) . "\n";
+    return $out;
 }
 
 /**
@@ -113,18 +117,26 @@ function fake_app(string $file, string $id, string $version, string $name = 'Fak
 
 // ---------------------------------------------------------------------------------------------------------------
 
-test('Signature: a good signature passes; another key, a changed file and junk fail', function () use ($tmp) {
+test('Signature: a good signature passes; a changed file, a forged one and junk fail; endorsements', function () use ($tmp) {
     $kp = keypair();
     $f = "$tmp/s.bin";
     file_put_contents($f, 'an app');
     $text = sign_text($f, $kp);
-    $s = Signature::Check($text, $kp[1], hash_file('sha256', $f));
-    same($kp[1], $s['key']);
-    throws(fn() => Signature::Check($text, keypair()[1], hash_file('sha256', $f)), 'different key');
-    throws(fn() => Signature::Check($text, $kp[1], hash('sha256', 'changed')), 'doesn\'t match');
+    $s = Signature::Check($text, hash_file('sha256', $f));
+    same([$kp[1]], $s['vouched']);
+    throws(fn() => Signature::Check($text, hash('sha256', 'changed')), 'doesn\'t match');
     $forged = preg_replace('~^sig ([0-9a-f])~m', 'sig ' . ($text[strpos($text, "\nsig ") + 5] === '0' ? '1' : '0'), $text);
-    throws(fn() => Signature::Check($forged, $kp[1], hash_file('sha256', $f)), 'isn\'t valid');
+    throws(fn() => Signature::Check($forged, hash_file('sha256', $f)), 'isn\'t valid');
     throws(fn() => Signature::Parse("hello\n"), 'isn\'t a phpxe-desktop signature');
+    // A backup key vouches for the signing key; an endorsement of another key, or a made-up one, counts for nothing.
+    $backup = keypair();
+    $stranger = keypair();
+    $good = sign_text($f, $kp, [$backup]);
+    same([$kp[1], $backup[1]], Signature::Check($good, hash_file('sha256', $f))['vouched']);
+    $wrong = sign_text($f, $kp) . 'endorsed-by ' . $stranger[1] . ' ' . bin2hex(sodium_crypto_sign_detached(Signature::EndorseMessage($backup[1]), $stranger[0])) . "\n";
+    same([$kp[1]], Signature::Check($wrong, hash_file('sha256', $f))['vouched']);
+    $fake = sign_text($f, $kp) . 'endorsed-by ' . $stranger[1] . ' ' . str_repeat('ab', 64) . "\n";
+    same([$kp[1]], Signature::Check($fake, hash_file('sha256', $f))['vouched']);
 });
 
 test('Payload: reads the manifest of an app file, refuses anything else', function () use ($tmp) {
@@ -142,7 +154,7 @@ test('Payload: reads the manifest of an app file, refuses anything else', functi
 
 test('Market: lists are cleaned (ids, https only, arches, keys); the first source wins', function () {
     $list = json_encode(['format' => 'xe-market', 'name' => 'Test', 'apps' => [
-        ['id' => 'com.example.a', 'name' => 'A', 'key' => str_repeat('ab', 32), 'downloads' => ['x86_64' => ['url' => 'https://e.com/a'], 'mips' => ['url' => 'https://e.com/m']]],
+        ['id' => 'com.example.a', 'name' => 'A', 'keys' => [str_repeat('ab', 32), 'nothex', strtoupper(str_repeat('cd', 32)), str_repeat('ab', 32)], 'downloads' => ['x86_64' => ['url' => 'https://e.com/a'], 'mips' => ['url' => 'https://e.com/m']]],
         ['id' => 'bad id', 'name' => 'B', 'downloads' => ['x86_64' => ['url' => 'https://e.com/b']]],
         ['id' => 'com.example.c', 'name' => 'C', 'downloads' => ['x86_64' => ['url' => 'http://e.com/c']]],
         ['id' => 'com.example.a', 'name' => 'A again', 'downloads' => ['x86_64' => ['url' => 'https://e.com/a2']]],
@@ -153,7 +165,9 @@ test('Market: lists are cleaned (ids, https only, arches, keys); the first sourc
     same(['com.example.a', 'com.example.d'], array_column($s['apps'], 'id'));
     same(['x86_64'], array_keys($s['apps'][0]['downloads']));
     same('https://e.com/a.sig', $s['apps'][0]['downloads']['x86_64']['sig']);
-    same('', $s['apps'][1]['key']);
+    same([str_repeat('ab', 32), str_repeat('cd', 32)], $s['apps'][0]['keys']);
+    same([], $s['apps'][1]['keys']);
+    same([str_repeat('ef', 32)], Market::Clean(['id' => 'x.y', 'name' => 'Old', 'key' => str_repeat('ef', 32), 'downloads' => ['x86_64' => ['url' => 'https://e.com/o']]])['keys'], 'a single "key"');
     same('', $s['apps'][1]['icon']);
     same('', $s['apps'][1]['downloads']['aarch64']['sha256']);
     ok(Market::Parse('{"apps": []}', 'https://e.com/x')['error'] !== '', 'needs the format');
@@ -192,6 +206,8 @@ test('Settings and sources: add (read first), move, remove, reset', function () 
 function market_with(array $app, array &$files): void
 {
     $files['https://m.example/apps.json'] = json_encode(['format' => 'xe-market', 'name' => 'M', 'apps' => [$app]]);
+    foreach (glob($GLOBALS['tmp'] . '/*/cache/source-*.json') ?: [] as $cached)
+        unlink($cached); // read the new listing, as a Refresh would
     Http::$transport = function ($url) use (&$files) {
         $v = $files[$url] ?? null;
         return $v === null ? null : (is_file($v) ? file_get_contents($v) : $v);
@@ -211,7 +227,7 @@ test('Install: checks the signature and the app, installs, pins the key; uninsta
     $arch = Market::Arch();
     fake_app("$tmp/f1", 'com.example.fake', '1.0.0', 'Fake App');
     $files = ['https://m.example/fake' => "$tmp/f1", 'https://m.example/fake.sig' => sign_text("$tmp/f1", $kp)];
-    $app = ['id' => 'com.example.fake', 'name' => 'Fake App', 'key' => $kp[1], 'downloads' => [$arch => ['url' => 'https://m.example/fake']]];
+    $app = ['id' => 'com.example.fake', 'name' => 'Fake App', 'keys' => [$kp[1]], 'downloads' => [$arch => ['url' => 'https://m.example/fake']]];
     market_with($app, $files);
     [$apps, $settings] = apps_for("$tmp/i1");
 
@@ -222,7 +238,7 @@ test('Install: checks the signature and the app, installs, pins the key; uninsta
     $r = $apps->Install('com.example.fake');
     same('1.0.0', $r['version']);
     ok(str_contains($r['out'], 'is installed'), 'it ran --install');
-    same($kp[1], $settings->GetIn('keys', 'com.example.fake'));
+    same([$kp[1]], $settings->GetIn('keys', 'com.example.fake'));
     $v = $apps->View()['apps'][0];
     same('1.0.0', $v['installed']['version']);
     same('Fake App', $v['name']);
@@ -254,15 +270,15 @@ test('Install refuses: unsigned, another key, a changed file, a different app, a
     $arch = Market::Arch();
     fake_app("$tmp/g1", 'com.example.good', '1.0.0');
     $files = ['https://m.example/g' => "$tmp/g1", 'https://m.example/g.sig' => sign_text("$tmp/g1", $kp)];
-    $app = ['id' => 'com.example.good', 'name' => 'Good', 'key' => $kp[1], 'downloads' => [$arch => ['url' => 'https://m.example/g']]];
+    $app = ['id' => 'com.example.good', 'name' => 'Good', 'keys' => [$kp[1]], 'downloads' => [$arch => ['url' => 'https://m.example/g']]];
     $check = function (array $app, string $error) use (&$files, $tmp) {
         market_with($app, $files);
         [$apps] = apps_for("$tmp/r-" . md5($error));
         throws(fn() => $apps->Install('com.example.good'), $error);
         same(null, (new Installed())->Find('com.example.good'), 'nothing installed');
     };
-    $check(['key' => ''] + $app, 'isn\'t signed');
-    $check(['key' => $other[1]] + $app, 'different key');
+    $check(['keys' => []] + $app, 'isn\'t signed');
+    $check(['keys' => [$other[1]]] + $app, 'listing doesn\'t name');
     $files['https://m.example/g.sig'] = sign_text("$tmp/g1", $kp);
     $check(['downloads' => [$arch => ['url' => 'https://m.example/g', 'sha256' => str_repeat('0', 64)]]] + $app, 'disagree');
     fake_app("$tmp/g2", 'com.example.good', '1.0.1');
@@ -276,15 +292,76 @@ test('Install refuses: unsigned, another key, a changed file, a different app, a
     // A pinned key: the listing changing it is refused until trusted.
     $files['https://m.example/g'] = "$tmp/g1";
     $files['https://m.example/g.sig'] = sign_text("$tmp/g1", $other);
-    market_with(['key' => $other[1]] + $app, $files);
+    market_with(['keys' => [$other[1]]] + $app, $files);
     [$apps, $settings] = apps_for("$tmp/pin");
-    $settings->SetIn('keys', 'com.example.good', $kp[1]);
+    $settings->SetIn('keys', 'com.example.good', $kp[1]); // an older single pinned key reads as a list
     same('key_changed', $apps->View(true)['apps'][0]['state']);
-    throws(fn() => $apps->Install('com.example.good'), 'key has changed');
+    throws(fn() => $apps->Install('com.example.good'), 'keys have changed');
     $apps->Trust('com.example.good');
     same('1.0.0', $apps->Install('com.example.good')['version']);
     $apps->Uninstall('com.example.good');
     Http::$transport = null;
+});
+
+test('Backup keys: the backup vouches for a new main key; a stranger can\'t; a listing alone changes nothing', function () use ($tmp) {
+    $main = keypair();
+    $backup = keypair();
+    $new = keypair();
+    $thief = keypair();
+    $arch = Market::Arch();
+    $files = [];
+    $release = function (string $version, array $kp, array $by = []) use (&$files, $tmp) {
+        fake_app("$tmp/rot-$version", 'com.example.rot', $version);
+        $files['https://m.example/rot'] = "$tmp/rot-$version";
+        $files['https://m.example/rot.sig'] = sign_text("$tmp/rot-$version", $kp, $by);
+    };
+    $listing = fn(array $keys) => ['id' => 'com.example.rot', 'name' => 'Rot', 'keys' => $keys, 'downloads' => [$arch => ['url' => 'https://m.example/rot']]];
+
+    // 1.0 signed by main, listed with main + backup: both pinned.
+    $release('1.0.0', $main);
+    market_with($listing([$main[1], $backup[1]]), $files);
+    [$apps, $settings] = apps_for("$tmp/rot");
+    $apps->Install('com.example.rot');
+    same([$main[1], $backup[1]], $apps->Pinned('com.example.rot'));
+
+    // The main key is lost: 1.1 is signed by a new key the backup vouches for, the listing names new + backup.
+    $release('1.1.0', $new, [$backup]);
+    market_with($listing([$new[1], $backup[1]]), $files);
+    same('available', array_values(array_filter($apps->View(true)['apps'], fn($a) => $a['id'] === 'com.example.rot'))[0]['state']);
+    same(['com.example.rot' => true], $apps->CheckUpdates());
+    same('1.1.0', $apps->Install('com.example.rot')['version'], 'no prompt');
+    same([$backup[1], $new[1]], $apps->Pinned('com.example.rot'), 'the lost key is dropped');
+
+    // Someone with the old (leaked) key, or their own key, can't ship an update, even with a listing that names it.
+    $release('1.2.0', $main);
+    market_with($listing([$main[1], $backup[1]]), $files);
+    throws(fn() => $apps->Install('com.example.rot'), 'haven\'t trusted');
+    $release('1.2.0', $thief, [$thief]);
+    market_with($listing([$thief[1], $backup[1]]), $files);
+    throws(fn() => $apps->Install('com.example.rot'), 'haven\'t trusted');
+    // A stranger's endorsement doesn't count either.
+    $release('1.2.0', $thief, [$main]);
+    throws(fn() => $apps->Install('com.example.rot'), 'haven\'t trusted');
+    same('1.1.0', (new Installed())->Find('com.example.rot')['version']);
+
+    // A listing whose keys are all new = "key changed": nothing installs until the person trusts them.
+    market_with($listing([$thief[1]]), $files);
+    same('key_changed', array_values(array_filter($apps->View(true)['apps'], fn($a) => $a['id'] === 'com.example.rot'))[0]['state']);
+    throws(fn() => $apps->Install('com.example.rot'), 'keys have changed');
+
+    // The new main key keeps working on its own afterwards.
+    $release('1.3.0', $new);
+    market_with($listing([$new[1], $backup[1]]), $files);
+    same('1.3.0', $apps->Install('com.example.rot')['version']);
+    $apps->Uninstall('com.example.rot');
+    Http::$transport = null;
+});
+
+test('Pinning rules', function () {
+    $sig = fn(string $key, array $vouched) => ['key' => $key, 'vouched' => $vouched];
+    same(['a', 'b'], Apps::NextPinned([], ['a', 'b'], $sig('a', ['a'])), 'first install: the listed keys');
+    same(['a', 'b'], Apps::NextPinned(['a', 'b'], ['a', 'b', 'x'], $sig('a', ['a'])), 'a listing can\'t add keys');
+    same(['b', 'c'], Apps::NextPinned(['a', 'b'], ['c', 'b'], $sig('c', ['c', 'b'])), 'a rotation');
 });
 
 test('Installed: lists apps installed by hand too; one whose file is gone is still removable', function () use ($tmp) {
@@ -314,7 +391,7 @@ test('Icons: only real images are kept', function () {
 // A real app, built and signed by phpxe-desktop, installed and uninstalled.
 $tool = getenv('PHPXE_DESKTOP') ?: trim((string)shell_exec('command -v phpxe-desktop 2>/dev/null'));
 if ($tool !== '' && is_executable($tool) && str_contains((string)shell_exec(escapeshellarg($tool) . ' --help 2>&1'), 'sign'))
-    test('A real phpxe-desktop app: build --protect pack --sign, install, uninstall', function () use ($tool, $tmp) {
+    test('A real phpxe-desktop app: build --protect pack --sign, install, a new main key vouched for by the backup, uninstall', function () use ($tool, $tmp) {
         $src = "$tmp/real";
         @mkdir("$src/public", 0777, true);
         file_put_contents("$src/public/index.php", "<?php echo 'hi';");
@@ -330,12 +407,36 @@ if ($tool !== '' && is_executable($tool) && str_contains((string)shell_exec(esca
         $key = Signature::Parse($sig)['key'];
         same($id, Payload::Manifest($built)['id']);
 
+        $run = function (string $args) use ($tool) {
+            exec(escapeshellarg($tool) . " $args 2>&1", $o, $c);
+            same(0, $c, "$args: " . implode("\n", $o));
+            return trim(implode("\n", $o));
+        };
+        $backupFile = "$tmp/backup.key";
+        $run('key new ' . escapeshellarg($backupFile));
+        $backup = $run('key public ' . escapeshellarg($backupFile));
+
         $files = ['https://m.example/real' => $built, 'https://m.example/real.sig' => $sig];
-        market_with(['id' => $id, 'name' => 'Real Test', 'key' => $key, 'downloads' => [Market::Arch() => ['url' => 'https://m.example/real']]], $files);
+        $listing = fn(array $keys) => ['id' => $id, 'name' => 'Real Test', 'keys' => $keys, 'downloads' => [Market::Arch() => ['url' => 'https://m.example/real']]];
+        market_with($listing([$key, $backup]), $files);
         [$apps] = apps_for("$tmp/realm");
         $r = $apps->Install($id);
         ok(is_file($r['file']), 'the installed file');
         same($m['version'], (new Installed())->Find($id)['version']);
+
+        // The main key is "lost": a new one, vouched for by the backup with `key endorse`, signs 0.2.0.
+        $keyFile = getenv('XDG_CONFIG_HOME') . '/phpxe-desktop/signing.key';
+        rename($keyFile, "$keyFile.lost");
+        $newKey = trim(explode("\n", explode('Its public key:', $run('key new'))[1])[0]);
+        file_put_contents("$keyFile.endorsements", $run('key endorse ' . $newKey . ' ' . escapeshellarg($backupFile)) . "\n");
+        $m['version'] = '0.2.0';
+        file_put_contents("$src/phpxe-desktop.json", json_encode($m));
+        $run('build ' . escapeshellarg($src) . ' --mode system --sign -o ' . escapeshellarg($built));
+        ok(str_contains($run('verify ' . escapeshellarg($built) . ' --public ' . $backup), 'vouches for'), 'phpxe-desktop verify accepts it for the backup');
+        $files['https://m.example/real.sig'] = file_get_contents("$built.sig");
+        market_with($listing([$newKey, $backup]), $files);
+        same('0.2.0', $apps->Install($id)['version']);
+        same([$backup, $newKey], $apps->Pinned($id));
         $apps->Uninstall($id, true);
         same(null, (new Installed())->Find($id));
         Http::$transport = null;

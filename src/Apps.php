@@ -5,16 +5,18 @@ namespace XeMarket;
 /**
  * What xe-market does with apps. Every install is checked before anything of it runs:
  *
- *   1. the listing names the publisher's Ed25519 key, and that key is the one pinned for this app id the first time
- *      it was installed (a different key is refused until you trust it: Trust());
- *   2. the .sig is downloaded and must carry that key; the file is downloaded and its sha256 must match the signature
- *      (and the listing's sha256, when it gives one), and the signature must verify;
+ *   1. the listing names the publisher's Ed25519 keys (main + backup), and at least one of the keys pinned for this
+ *      app id is among them (none = "key changed", refused until you trust the listing's keys: Trust());
+ *   2. the .sig is downloaded; the file is downloaded and its sha256 must match the signature (and the listing's
+ *      sha256, when it gives one), and the signature must verify. The signing key must be trusted: pinned, or vouched
+ *      for by a pinned key (an endorsement in the .sig: a backup key vouching for a new main key); on a first
+ *      install, listed (or vouched for by a listed key) — see Accepts();
  *   3. the file must be a phpxe-desktop app whose phpxe-desktop.json has the listed id, and not be older than what's
  *      installed;
  *   4. only then `<file> --install` (phpxe-desktop's own install: the command, the menu entry, the icon).
  *
  * Uninstall = `<installed file> --uninstall` (--purge also removes the app's data). Settings: `keys` (id => pinned
- * key), `from` (id => where it came from). Progress of a running install is in <cache>/progress/<id>.json.
+ * keys), `from` (id => where it came from). Progress of a running install is in <cache>/progress/<id>.json.
  */
 final class Apps
 {
@@ -51,17 +53,17 @@ final class Apps
     private function Describe(?array $a, ?array $i, string $arch): array
     {
         $id = $a['id'] ?? $i['id'];
-        $pinned = (string)$this->settings->GetIn('keys', $id, '');
+        $pinned = $this->Pinned($id);
         $state = 'available';
         $why = '';
         if ($a !== null)
         {
-            if ($a['key'] === '')
+            if (!$a['keys'])
                 [$state, $why] = ['unsigned', 'Its publisher hasn\'t signed it, so xe-market won\'t install it.'];
             elseif (!isset($a['downloads'][$arch]))
                 [$state, $why] = ['unavailable', "There's no build for this computer ($arch)."];
-            elseif ($pinned !== '' && $pinned !== $a['key'])
-                [$state, $why] = ['key_changed', 'Its publisher\'s key isn\'t the one it was installed with. Only trust the new one if the publisher said they changed it.'];
+            elseif ($pinned && !array_intersect($pinned, $a['keys']))
+                [$state, $why] = ['key_changed', 'None of the publisher keys it lists now is one it was installed with. Only trust them if the publisher said they changed their keys.'];
         }
         return [
             'id' => $id,
@@ -75,7 +77,7 @@ final class Apps
             'categories' => $a['categories'] ?? [],
             'version' => $a['version'] ?? '',
             'size' => $a['downloads'][$arch]['size'] ?? 0,
-            'key' => $a['key'] ?? '',
+            'keys' => $a['keys'] ?? [],
             'pinned' => $pinned,
             'source' => $a['source'] ?? '',
             'listed' => $a !== null,
@@ -106,13 +108,13 @@ final class Apps
             throw new \RuntimeException('No source lists that app.');
         $arch = Market::Arch();
         $d = $a['downloads'][$arch] ?? null;
-        if ($a['key'] === '')
+        if (!$a['keys'])
             throw new \RuntimeException("{$a['name']} isn't signed by its publisher, so it can't be installed from here.");
         if ($d === null)
             throw new \RuntimeException("{$a['name']} has no build for this computer ($arch).");
-        $pinned = (string)$this->settings->GetIn('keys', $id, '');
-        if ($pinned !== '' && $pinned !== $a['key'])
-            throw new \RuntimeException("{$a['name']}'s publisher key has changed since you installed it. Trust the new key first, if you're sure.");
+        $pinned = $this->Pinned($id);
+        if ($pinned && !array_intersect($pinned, $a['keys']))
+            throw new \RuntimeException("{$a['name']}'s publisher keys have changed since you installed it. Trust the new keys first, if you're sure.");
 
         $dir = $this->cacheDir . '/downloads';
         @mkdir($dir, 0700, true);
@@ -124,8 +126,7 @@ final class Apps
             if ($sigText === null)
                 throw new \RuntimeException('Its signature couldn\'t be downloaded (' . Http::Host($d['sig']) . ').');
             $sig = Signature::Parse($sigText);
-            if (!hash_equals($a['key'], $sig['key']))
-                throw new \RuntimeException('It\'s signed with a different key than the one its listing names.');
+            $this->Accepts($a['keys'], $pinned, [$sig['key'], ...array_column($sig['endorsements'], 0)]); // before the download
             if ($d['sha256'] !== '' && !hash_equals($d['sha256'], $sig['sha256']))
                 throw new \RuntimeException('The listing and the signature disagree about the file: the listing may be out of date.');
 
@@ -133,7 +134,8 @@ final class Apps
             Http::Download($d['url'], $file, fn($done, $total) => $this->Progress($id, 'download', $done, $total));
 
             $this->Progress($id, 'checking');
-            Signature::Check($sigText, $a['key'], hash_file('sha256', $file));
+            $checked = Signature::Check($sigText, hash_file('sha256', $file));
+            $this->Accepts($a['keys'], $pinned, $checked['vouched']); // now with only the endorsements that verify
             $m = Payload::Manifest($file);
             if ($m['id'] !== $id)
                 throw new \RuntimeException("The download is a different app ({$m['id']}), not $id.");
@@ -152,7 +154,7 @@ final class Apps
             if ($now === null)
                 throw new \RuntimeException('It said it installed, but it isn\'t in the installed apps.');
 
-            $this->settings->SetIn('keys', $id, $a['key']);
+            $this->settings->SetIn('keys', $id, self::NextPinned($pinned, $a['keys'], $checked));
             $this->settings->SetIn('from', $id, ['source' => $a['sourceUrl'], 'sha256' => $sig['sha256'], 'version' => $m['version'], 'at' => gmdate('Y-m-d H:i:s')]);
             $this->Progress($id, 'done');
             return ['name' => (string)($m['name'] ?? $a['name']), 'version' => $m['version'], 'file' => $now['file'], 'out' => $r['out'], 'self' => $id === $this->selfId];
@@ -210,13 +212,55 @@ final class Apps
             throw new \RuntimeException('It couldn\'t be started.');
     }
 
-    /** Trusts the key the listing names now (after a publisher changed theirs). */
+    /** The keys pinned for an app (an older single key reads as a list of one). */
+    public function Pinned(string $id): array
+    {
+        $p = $this->settings->GetIn('keys', $id, []);
+        return array_values(array_filter(is_array($p) ? $p : [$p], fn($k) => is_string($k) && Signature::ValidKey($k)));
+    }
+
+    /**
+     * Throws unless a file signed by the first of $vouched (endorsed by the rest) can be trusted: some key of
+     * $vouched is pinned, or (first install: nothing pinned) is listed.
+     */
+    public function Accepts(array $listed, array $pinned, array $vouched): void
+    {
+        if ($pinned)
+        {
+            if (!array_intersect($vouched, $pinned))
+                throw new \RuntimeException('It\'s signed by a key you haven\'t trusted for this app, and none you have vouches for it.');
+            if (!array_intersect($vouched, $listed))
+                throw new \RuntimeException('It\'s signed by a key its listing doesn\'t name: the listing may be out of date.');
+            return;
+        }
+        if (!array_intersect($vouched, $listed))
+            throw new \RuntimeException('It\'s signed by a key its listing doesn\'t name.');
+    }
+
+    /**
+     * The keys to pin after an install. First install: the listed keys (+ the signer). Signed by a pinned key: those,
+     * plus the signer. A new key a pinned one vouched for (the publisher replaced their main key): the pinned keys
+     * the listing still names, the one that vouched, and the new key, so a dropped (lost or leaked) key goes.
+     */
+    public static function NextPinned(array $pinned, array $listed, array $sig): array
+    {
+        $signer = $sig['key'];
+        if (!$pinned)
+            $next = [...$listed, $signer];
+        elseif (in_array($signer, $pinned, true))
+            $next = $pinned;
+        else
+            $next = [...array_intersect($pinned, $listed), ...array_intersect($sig['vouched'], $pinned), $signer];
+        return array_slice(array_values(array_unique($next)), 0, 8);
+    }
+
+    /** Trusts the keys the listing names now (after a publisher changed theirs without a pinned key vouching). */
     public function Trust(string $id): void
     {
         $a = $this->market->Apps()[$id] ?? null;
-        if ($a === null || $a['key'] === '')
-            throw new \RuntimeException('No source lists a key for that app.');
-        $this->settings->SetIn('keys', $id, $a['key']);
+        if ($a === null || !$a['keys'])
+            throw new \RuntimeException('No source lists keys for that app.');
+        $this->settings->SetIn('keys', $id, $a['keys']);
     }
 
     /**
@@ -232,7 +276,7 @@ final class Apps
         {
             $a = $listed[$id] ?? null;
             $d = $a['downloads'][$arch] ?? null;
-            if ($a === null || $d === null || $a['key'] === '' || !$i['present'])
+            if ($a === null || $d === null || !$a['keys'] || !$i['present'])
                 continue;
             if ($a['version'] !== '' && $i['version'] !== '')
             {
@@ -248,7 +292,8 @@ final class Apps
             {
                 $sig = null;
             }
-            if ($sig !== null && hash_equals($a['key'], $sig['key']))
+            $trusted = $this->Pinned($id) ?: $a['keys'];
+            if ($sig !== null && array_intersect(Signature::Vouched($sig), $trusted))
                 $out[$id] = !hash_equals($sig['sha256'], $this->FileHash($i['file']));
         }
         return $out;

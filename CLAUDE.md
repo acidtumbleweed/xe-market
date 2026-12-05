@@ -3,10 +3,12 @@
 A phpxe-desktop app that installs phpxe-desktop apps (README.md has the map). PHP 8.2+, phpxe templates (pages/,
 components/ → build/ by `composer build`), plain JS in public/js/market.js, settings in a JSON file. No framework.
 
-- **Nothing of an app runs before every check passes** (`Apps::Install`, in this order): a listed key; the pinned key
-  (`keys` setting, set on the first install, changed only by `Trust()`); the .sig's key = the listing's; listing sha256
-  (if any) = the signed one; download; `Signature::Check` (sha256 + Ed25519); `Payload::Manifest` id = the listed id,
-  not older than installed; then `<file> --install`. Keep that order and keep every refusal a test in tests/run.php.
+- **Nothing of an app runs before every check passes** (`Apps::Install`, in this order): listed keys; a pinned key among
+  them (`keys` setting = id => keys); the .sig's signer acceptable (`Accepts`: pinned or vouched for by a pinned key;
+  first install: listed); listing sha256 (if any) = the signed one; download; `Signature::Check` (sha256 + Ed25519 +
+  `vouched` = signer + endorsers whose `endorsed-by` verifies) then `Accepts` again; `Payload::Manifest` id = listed,
+  not older; `<file> --install`; pin `NextPinned()` (a listing never adds a key; a vouched-for rotation drops keys the
+  listing dropped). `Trust()` = the listing's keys, only by the person. Keep the order and every refusal a test.
 - **Listings are other people's data**: every entry goes through `Market::Clean()` (ids like phpxe-desktop's, https
   links only, arches `ARCHES`, text cut to size); the page builds everything with textContent (`h()` in market.js),
   never innerHTML. Icons only PNG/JPEG/WebP by magic bytes (`Apps::ImageType`), failures remembered (`.miss`).

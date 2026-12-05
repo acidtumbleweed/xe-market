@@ -15,6 +15,7 @@ final class Market
     public const FRESH = 3600;
     public const MAX_BYTES = 2_000_000;
     public const ARCHES = ['x86_64', 'aarch64'];
+    public const MAX_KEYS = 4;
 
     public function __construct(private Settings $settings, private string $cacheDir)
     {
@@ -158,7 +159,11 @@ final class Market
         }
         if (!$downloads)
             return null;
-        $key = strtolower(trim((string)($a['key'] ?? '')));
+        // "keys": the publisher's keys (main + backup); an older single "key" counts as a list of one.
+        $keys = [];
+        foreach (is_array($a['keys'] ?? null) ? $a['keys'] : [$a['key'] ?? ''] as $k)
+            if (is_string($k) && Signature::ValidKey($k = strtolower(trim($k))) && !in_array($k, $keys, true))
+                $keys[] = $k;
         $tags = [];
         foreach (is_array($a['categories'] ?? null) ? $a['categories'] : [] as $t)
             if (is_string($t) && preg_match('~^[A-Za-z][A-Za-z0-9 \-]{0,24}$~', $t = trim($t)))
@@ -170,7 +175,7 @@ final class Market
             'summary' => self::Text($a['summary'] ?? '', 140),
             'description' => self::Text($a['description'] ?? '', 1200),
             'publisher' => self::Text($a['publisher'] ?? '', 60),
-            'key' => Signature::ValidKey($key) ? $key : '',
+            'keys' => array_slice($keys, 0, self::MAX_KEYS),
             'version' => preg_match('~^[0-9][0-9A-Za-z.\-+]*$~', $version) ? $version : '',
             'homepage' => self::Link($a['homepage'] ?? ''),
             'repository' => self::Link($a['repository'] ?? ''),

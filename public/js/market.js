@@ -73,7 +73,7 @@ function buttons(app, big = false) {
     else if (hasUpdate(app)) out.push(h('button', { type: 'button', class: 'primary', onclick: () => install(app) }, 'Update'));
     else if (big) out.push(h('button', { type: 'button', onclick: () => install(app) }, 'Reinstall'));
   }
-  if (app.state === 'key_changed' && big) out.push(h('button', { type: 'button', class: 'danger', onclick: () => trust(app) }, 'Trust the new key…'));
+  if (app.state === 'key_changed' && big) out.push(h('button', { type: 'button', class: 'danger', onclick: () => trust(app) }, 'Trust the new keys…'));
   if (app.installed && !app.installed.system && big) out.push(h('button', { type: 'button', class: 'danger', onclick: () => uninstall(app) }, 'Uninstall…'));
   return out;
 }
@@ -156,7 +156,7 @@ function details(app) {
     ['License', app.license],
     ['Listed by', app.source],
     ['Id', app.id],
-    ['Publisher key', app.key ? `${app.key.slice(0, 16)}…${app.key.slice(-8)}` : ''],
+    ['Publisher keys', app.keys.map((k) => `${k.slice(0, 12)}…${k.slice(-6)}${app.pinned.includes(k) ? ' (trusted)' : ''}`).join('\n')],
     ['Installed at', app.installed?.file],
   ].filter(([, v]) => v);
   const links = [['Website', app.homepage], ['Source code', app.repository]].filter(([, u]) => u);
@@ -235,7 +235,7 @@ async function open(app) {
 }
 
 async function trust(app) {
-  if (!confirm(`${app.name}'s listing names a different publisher key than the one you installed it with.\n\nThat happens when a publisher replaces their key, but also when someone else pretends to be them. Only trust it if the publisher said they changed it.\n\nNew key: ${app.key}`)) return;
+  if (!confirm(`${app.name}'s listing names none of the publisher keys you installed it with.\n\nThat happens when a publisher loses every key they had, but also when someone else pretends to be them. Only trust them if the publisher said they changed their keys.\n\nNew keys:\n${app.keys.join('\n')}`)) return;
   try {
     await api('/api/trust', { id: app.id });
     toast('The new key is trusted.');

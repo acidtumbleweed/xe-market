@@ -26,12 +26,16 @@ It offers to add itself to your applications.
 
 Nothing of an app runs until all of these pass:
 
-1. The listing names the publisher's **Ed25519 public key**. An app without one is shown as *Not signed* and can't be
-   installed.
-2. The first install of an app id **pins that key**. If a listing later names another key, xe-market refuses to install
-   or update it (*Key changed*) until you choose to trust the new key.
-3. The `.sig` beside the download must carry that key; the download's SHA-256 must be the one signed (and the
-   listing's `sha256`, when it gives one); the Ed25519 signature must verify.
+1. The listing names the publisher's **Ed25519 public keys** (a main key and, ideally, a backup key kept offline). An
+   app without any is shown as *Not signed* and can't be installed.
+2. The first install of an app id **pins those keys**. Later, the file must be signed by a pinned key, or by a new key
+   that a pinned key **vouches for** (an `endorsed-by` line in the `.sig`, made with `phpxe-desktop key endorse`).
+   That's how a publisher replaces a lost or leaked main key without bothering anyone: the backup vouches for the new
+   key, and xe-market then pins the new key and drops the one the listing no longer names. A listing alone can never
+   add a key. If a listing names none of the pinned keys, the app shows *Key changed* and nothing installs until you
+   choose to trust its new keys.
+3. The download's SHA-256 must be the one signed (and the listing's `sha256`, when it gives one), and the Ed25519
+   signature must verify.
 4. The file must be a phpxe-desktop app (its payload is read without running it) whose `phpxe-desktop.json` has the
    listed id, and not older than the installed version.
 5. Then `<file> --install`: phpxe-desktop's own installer adds the command, the menu entry, the icon and file types,
@@ -57,7 +61,7 @@ A market is one JSON file served over https:// (a GitHub repository's raw file w
             "summary": "One line for the card.",
             "description": "A paragraph for the details.",
             "publisher": "Example",
-            "key": "<the publisher's public key: phpxe-desktop key public>",
+            "keys": ["<main public key: phpxe-desktop key public>", "<backup public key>"],
             "homepage": "https://example.com/notes",
             "repository": "https://github.com/example/notes",
             "icon": "https://example.com/notes.png",
@@ -74,7 +78,8 @@ A market is one JSON file served over https:// (a GitHub repository's raw file w
 ```
 
 - Required: `format`, and per app `id` (the app's `phpxe-desktop.json` id), `name`, and at least one download
-  (`x86_64` / `aarch64`) with an https `url`. Without `key` it's listed but can't be installed.
+  (`x86_64` / `aarch64`) with an https `url`. Without `keys` it's listed but can't be installed (an older single `key`
+  is read as a list of one).
 - `sig` defaults to `<url>.sig`. `sha256`, `size` and `version` are optional: with a `releases/latest/download/…` URL
   and no `version`, the list never needs changing for a new release (the signature says whether an installed copy is
   current). With `version`, updates are seen without asking anything online.
@@ -82,9 +87,18 @@ A market is one JSON file served over https:// (a GitHub repository's raw file w
 - Everything is cleaned: unknown keys are ignored, text is cut to size, links must be https, an entry that doesn't
   qualify is left out.
 
-`php bin/market.php check [file]` reads every listed app's signature and checks it against the list's key;
-`php bin/market.php keys [file]` fills in missing keys from the published signatures (do it once, after a publisher's
-first signed release, and confirm the key with them).
+`php bin/market.php check [file]` reads every listed app's signature and checks it against the list's keys (and warns
+about apps without a backup key); `php bin/market.php keys [file] [--backup <public key>]` fills in missing keys from the
+published signatures and adds a backup key (do it once, after a publisher's first signed release, and confirm the keys
+with them).
+
+### Keys for publishers
+
+Sign with a main key (`phpxe-desktop key new`, in CI as the secret `PHPXE_SIGNING_KEY`), and make a backup key once that
+never leaves an offline place (`phpxe-desktop key new /media/usb/backup.key`). List both. If the main key is lost or
+leaked: make a new main key, run `phpxe-desktop key endorse <new public key> /media/usb/backup.key`, put the printed line
+in the repository variable `PHPXE_SIGNING_ENDORSEMENTS` (it isn't secret) and the new key in the secret, release, and
+change the listing's keys to `[new, backup]`. See phpxe-desktop's README "A backup key".
 
 ### Adding an app to the default market
 
@@ -124,4 +138,5 @@ phpxe-desktop's data and cache folders).
 Push a tag `v<version>` (the same as `phpxe-desktop.json`'s `"version"`): GitHub Actions builds
 `xe-market-linux-x86_64` and `-aarch64` with their own PHP and attaches them to a release. The code is packed
 (`build.protect` = pack). With a repository secret `PHPXE_SIGNING_KEY` (the hex in
-`~/.config/phpxe-desktop/signing.key`, made with `phpxe-desktop key new`) each file also gets a `.sig`.
+`~/.config/phpxe-desktop/signing.key`, made with `phpxe-desktop key new`) each file also gets a `.sig`, carrying the
+endorsements in the repository variable `PHPXE_SIGNING_ENDORSEMENTS` when there are any.

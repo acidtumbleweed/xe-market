@@ -82,6 +82,32 @@
                     "url": "https://github.com/acidtumbleweed/xe-market/releases/latest/download/xe-market-linux-aarch64"
                 }
             }
+        },
+        {
+            "id": "com.acidtumbleweed.xedeploy",
+            "name": "xe-deploy",
+            "summary": "Follow your projects and release them without typing git commands.",
+            "description": "Shows every project you work on (xe-developer's too): versions, commits since the last release, what isn't pushed. Release one in a click: the version into its files, a commit, a tag, the push, then it follows the GitHub build and adds your notes. Undo before anything reaches GitHub.",
+            "publisher": "acidtumbleweed",
+            "keys": [
+                "a691a0359ebc16447cc4d515aaae7cdacd975dac9879ca2dcb6aca55b680cb65",
+                "262f6be98880bbfe4cb7989ef591baaf91a5d389d44825935d228fd8b6aaec9b"
+            ],
+            "homepage": "https://github.com/acidtumbleweed/xe-deploy",
+            "repository": "https://github.com/acidtumbleweed/xe-deploy",
+            "icon": "https://raw.githubusercontent.com/acidtumbleweed/xe-deploy/main/icon.png",
+            "license": "MIT",
+            "categories": [
+                "Development"
+            ],
+            "downloads": {
+                "x86_64": {
+                    "url": "https://github.com/acidtumbleweed/xe-deploy/releases/latest/download/xe-deploy-linux-x86_64"
+                },
+                "aarch64": {
+                    "url": "https://github.com/acidtumbleweed/xe-deploy/releases/latest/download/xe-deploy-linux-aarch64"
+                }
+            }
         }
     ]
 }

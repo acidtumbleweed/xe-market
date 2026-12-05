@@ -10,7 +10,10 @@
             "summary": "Make phpxe-desktop apps: projects, code, terminal, Git and builds.",
             "description": "A workbench for phpxe-desktop apps: start one from a template, edit and run it, use Git and GitHub, add phpxe plugins from marketplaces, and build it as one file (protected and signed if you like) with its own PHP.",
             "publisher": "acidtumbleweed",
-            "keys": [],
+            "keys": [
+                "a691a0359ebc16447cc4d515aaae7cdacd975dac9879ca2dcb6aca55b680cb65",
+                "262f6be98880bbfe4cb7989ef591baaf91a5d389d44825935d228fd8b6aaec9b"
+            ],
             "homepage": "https://github.com/acidtumbleweed/xe-developer",
             "repository": "https://github.com/acidtumbleweed/xe-developer",
             "icon": "https://raw.githubusercontent.com/acidtumbleweed/xe-developer/main/icon.png",
@@ -33,7 +36,10 @@
             "summary": "See what's on your memory card and edit your photos.",
             "description": "Plug in a camera card and see its photos by day, import them into your library, and edit them without ever changing the originals: exposure, colour, crop and more, then export.",
             "publisher": "acidtumbleweed",
-            "keys": [],
+            "keys": [
+                "a691a0359ebc16447cc4d515aaae7cdacd975dac9879ca2dcb6aca55b680cb65",
+                "262f6be98880bbfe4cb7989ef591baaf91a5d389d44825935d228fd8b6aaec9b"
+            ],
             "homepage": "https://github.com/acidtumbleweed/xe-photo",
             "repository": "https://github.com/acidtumbleweed/xe-photo",
             "icon": "https://raw.githubusercontent.com/acidtumbleweed/xe-photo/main/icon.png",
@@ -57,7 +63,10 @@
             "summary": "Find, install, update and remove phpxe-desktop apps.",
             "description": "This app. It reads apps lists from sources you choose, checks every download against its publisher's signature, and installs it with phpxe-desktop's own installer.",
             "publisher": "acidtumbleweed",
-            "keys": [],
+            "keys": [
+                "a691a0359ebc16447cc4d515aaae7cdacd975dac9879ca2dcb6aca55b680cb65",
+                "262f6be98880bbfe4cb7989ef591baaf91a5d389d44825935d228fd8b6aaec9b"
+            ],
             "homepage": "https://github.com/acidtumbleweed/xe-market",
             "repository": "https://github.com/acidtumbleweed/xe-market",
             "icon": "https://raw.githubusercontent.com/acidtumbleweed/xe-market/main/icon.png",

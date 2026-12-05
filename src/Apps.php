@@ -92,7 +92,8 @@ final class Apps
                 'present' => $i['present'],
                 'fromMarket' => $this->settings->GetIn('from', $id) !== null,
             ],
-            'update' => $a !== null && $i !== null && $a['version'] !== '' && $i['version'] !== ''
+            'held' => $i !== null ? $this->Held($id) : null,
+            'update' => $a !== null && $i !== null && $a['version'] !== '' && $i['version'] !== '' && $this->Held($id) === null
                 && version_compare($a['version'], $i['version'], '>'),
         ];
     }
@@ -101,17 +102,31 @@ final class Apps
      * Installs (or updates) a listed app. Returns ['name', 'version', 'file', 'out']. Throws with the reason; nothing
      * of the app runs unless every check passed.
      */
-    public function Install(string $id, bool $allowOlder = false): array
+    public function Install(string $id, bool $allowOlder = false, ?string $version = null): array
     {
         $a = $this->market->Apps()[$id] ?? null;
         if ($a === null)
             throw new \RuntimeException('No source lists that app.');
         $arch = Market::Arch();
         $d = $a['downloads'][$arch] ?? null;
+        if ($version !== null)
+        {
+            // A chosen version (going back to an older one): the same checks, its own files, and it stays held there.
+            $v = null;
+            foreach ($this->market->Versions($a)['versions'] as $x)
+                if ($x['version'] === $version)
+                    $v = $x;
+            if ($v === null)
+                throw new \RuntimeException("{$a['name']} $version isn't one of its versions.");
+            if (!$v['signed'])
+                throw new \RuntimeException("{$a['name']} $version wasn't signed by its publisher, so it can't be installed from here.");
+            $d = $v['downloads'][$arch] ?? null;
+            $allowOlder = true;
+        }
         if (!$a['keys'])
             throw new \RuntimeException("{$a['name']} isn't signed by its publisher, so it can't be installed from here.");
         if ($d === null)
-            throw new \RuntimeException("{$a['name']} has no build for this computer ($arch).");
+            throw new \RuntimeException("{$a['name']} has no build for this computer ($arch)" . ($version !== null ? " in version $version." : '.'));
         $pinned = $this->Pinned($id);
         if ($pinned && !array_intersect($pinned, $a['keys']))
             throw new \RuntimeException("{$a['name']}'s publisher keys have changed since you installed it. Trust the new keys first, if you're sure.");
@@ -139,6 +154,10 @@ final class Apps
             $m = Payload::Manifest($file);
             if ($m['id'] !== $id)
                 throw new \RuntimeException("The download is a different app ({$m['id']}), not $id.");
+            if ($version !== null && $m['version'] !== $version)
+                throw new \RuntimeException("The download is version {$m['version']}, not $version.");
+            if ($a['packed'] && !Payload::Packed($file))
+                throw new \RuntimeException("{$a['source']} only lists apps whose code is packed (build.protect \"pack\"), and this download isn't.");
             $here = $this->installed->Find($id);
             if ($here !== null && $here['system'])
                 throw new \RuntimeException("{$a['name']} is installed for everyone: update it as an administrator (sudo <file> --install --system).");
@@ -156,6 +175,7 @@ final class Apps
 
             $this->settings->SetIn('keys', $id, self::NextPinned($pinned, $a['keys'], $checked));
             $this->settings->SetIn('from', $id, ['source' => $a['sourceUrl'], 'sha256' => $sig['sha256'], 'version' => $m['version'], 'at' => gmdate('Y-m-d H:i:s')]);
+            $this->settings->SetIn('held', $id, $version !== null ? $m['version'] : null);
             $this->Progress($id, 'done');
             return ['name' => (string)($m['name'] ?? $a['name']), 'version' => $m['version'], 'file' => $now['file'], 'out' => $r['out'], 'self' => $id === $this->selfId];
         }
@@ -169,6 +189,36 @@ final class Apps
             @unlink($file);
             @unlink($file . '.part');
         }
+    }
+
+    /** The version an app was rolled back to and is kept at (no updates offered), or null. */
+    public function Held(string $id): ?string
+    {
+        $v = $this->settings->GetIn('held', $id);
+        return is_string($v) && $v !== '' ? $v : null;
+    }
+
+    /** Lets a held app take updates again. */
+    public function Release(string $id): void
+    {
+        $this->settings->SetIn('held', $id, null);
+    }
+
+    /** A listed app's versions for the page: each with whether it's the one installed. */
+    public function Versions(string $id, bool $fresh = false): array
+    {
+        $a = $this->market->Apps()[$id] ?? null;
+        if ($a === null)
+            throw new \RuntimeException('No source lists that app.');
+        $r = $this->market->Versions($a, $fresh);
+        $here = $this->installed->Find($id)['version'] ?? null;
+        $arch = Market::Arch();
+        $r['versions'] = array_map(fn($v) => [
+            'version' => $v['version'], 'published' => $v['published'], 'prerelease' => $v['prerelease'], 'signed' => $v['signed'],
+            'here' => $v['version'] === $here, 'forThis' => isset($v['downloads'][$arch]), 'size' => $v['downloads'][$arch]['size'] ?? 0,
+        ], $r['versions']);
+        $r['held'] = $this->Held($id);
+        return $r;
     }
 
     /** Takes an installed app away (its data too with $purge). Returns what it said. */
@@ -200,6 +250,7 @@ final class Apps
             $out = 'Its file was missing, so xe-market removed what its install had added.';
         }
         $this->settings->SetIn('from', $id, null);
+        $this->settings->SetIn('held', $id, null);
         return $out;
     }
 
@@ -276,7 +327,7 @@ final class Apps
         {
             $a = $listed[$id] ?? null;
             $d = $a['downloads'][$arch] ?? null;
-            if ($a === null || $d === null || !$a['keys'] || !$i['present'])
+            if ($a === null || $d === null || !$a['keys'] || !$i['present'] || $this->Held($id) !== null)
                 continue;
             if ($a['version'] !== '' && $i['version'] !== '')
             {

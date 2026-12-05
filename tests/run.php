@@ -87,7 +87,7 @@ function sign_text(string $file, array $kp, array $by = []): string
  * A stand-in app file: a shell script that installs itself the way phpxe-desktop does (installed.json in
  * $XDG_DATA_HOME/phpxe-desktop/apps/<id>/), followed by a zip with app/phpxe-desktop.json and the trailer.
  */
-function fake_app(string $file, string $id, string $version, string $name = 'Fake'): void
+function fake_app(string $file, string $id, string $version, string $name = 'Fake', bool $packed = false): void
 {
     $script = <<<SH
         #!/bin/sh
@@ -106,7 +106,13 @@ function fake_app(string $file, string $id, string $version, string $name = 'Fak
     @unlink($zipFile);
     $z = new ZipArchive();
     $z->open($zipFile, ZipArchive::CREATE);
-    $z->addFromString('app/index.php', '<?php echo 1;');
+    if ($packed)
+    {
+        $z->addFromString('app/app.phar', 'phar bytes');
+        $z->addFromString('app/icon.png', 'png');
+    }
+    else
+        $z->addFromString('app/index.php', '<?php echo 1;');
     $z->addFromString('app/phpxe-desktop.json', json_encode(['id' => $id, 'name' => $name, 'version' => $version, 'pad' => str_repeat('x', 500)]));
     $z->close();
     $zip = file_get_contents($zipFile);
@@ -203,9 +209,11 @@ test('Settings and sources: add (read first), move, remove, reset', function () 
 });
 
 /** A market of one app at https://m.example/apps.json, files served from $files (url => path or text). */
-function market_with(array $app, array &$files): void
+function market_with(array $app, array &$files, array $list = []): void
 {
-    $files['https://m.example/apps.json'] = json_encode(['format' => 'xe-market', 'name' => 'M', 'apps' => [$app]]);
+    $files['https://m.example/apps.json'] = json_encode($list + ['format' => 'xe-market', 'name' => 'M', 'apps' => [$app]]);
+    foreach (glob($GLOBALS['tmp'] . '/*/cache/releases-*.json') ?: [] as $cached)
+        unlink($cached);
     foreach (glob($GLOBALS['tmp'] . '/*/cache/source-*.json') ?: [] as $cached)
         unlink($cached); // read the new listing, as a Refresh would
     Http::$transport = function ($url) use (&$files) {
@@ -300,6 +308,107 @@ test('Install refuses: unsigned, another key, a changed file, a different app, a
     $apps->Trust('com.example.good');
     same('1.0.0', $apps->Install('com.example.good')['version']);
     $apps->Uninstall('com.example.good');
+    Http::$transport = null;
+});
+
+test('Packed: a list that requires packed code refuses an app whose code isn\'t, takes one that is', function () use ($tmp) {
+    fake_app("$tmp/pk1", 'com.example.pk', '1.0.0', 'Pk', true);
+    ok(Payload::Packed("$tmp/pk1"), 'packed');
+    same(['app/app.phar', 'app/icon.png', 'app/phpxe-desktop.json'], Payload::Names("$tmp/pk1"));
+    fake_app("$tmp/pk2", 'com.example.pk', '1.0.0', 'Pk');
+    ok(!Payload::Packed("$tmp/pk2"), 'loose PHP isn\'t packed');
+    file_put_contents("$tmp/plain2", str_repeat('x', 100));
+    ok(!Payload::Packed("$tmp/plain2"));
+
+    $kp = keypair();
+    $app = ['id' => 'com.example.pk', 'name' => 'Pk', 'keys' => [$kp[1]], 'downloads' => [Market::Arch() => ['url' => 'https://m.example/pk']]];
+    $files = ['https://m.example/pk' => "$tmp/pk2", 'https://m.example/pk.sig' => sign_text("$tmp/pk2", $kp)];
+    market_with($app, $files, ['requires' => ['packed']]);
+    [$apps] = apps_for("$tmp/pkm");
+    throws(fn() => $apps->Install('com.example.pk'), 'packed');
+    same(null, (new Installed())->Find('com.example.pk'), 'nothing installed');
+    $files['https://m.example/pk'] = "$tmp/pk1";
+    $files['https://m.example/pk.sig'] = sign_text("$tmp/pk1", $kp);
+    market_with($app, $files, ['requires' => ['packed']]);
+    same('1.0.0', $apps->Install('com.example.pk')['version']);
+    $apps->Uninstall('com.example.pk', true);
+    // A list without the rule takes either.
+    $files['https://m.example/pk'] = "$tmp/pk2";
+    $files['https://m.example/pk.sig'] = sign_text("$tmp/pk2", $kp);
+    market_with($app, $files);
+    same('1.0.0', $apps->Install('com.example.pk')['version']);
+    $apps->Uninstall('com.example.pk', true);
+    Http::$transport = null;
+});
+
+test('Versions: read from GitHub releases; going back installs a chosen one (checked) and keeps it there', function () use ($tmp) {
+    $kp = keypair();
+    $arch = Market::Arch();
+    $gh = 'https://github.com/example/rb/releases';
+    $files = [];
+    foreach (['1.0.0', '1.1.0', '1.2.0'] as $v)
+    {
+        fake_app("$tmp/rb-$v", 'com.example.rb', $v, 'Rb');
+        $files["$gh/download/v$v/rb-linux-$arch"] = "$tmp/rb-$v";
+        $files["$gh/download/v$v/rb-linux-$arch.sig"] = sign_text("$tmp/rb-$v", $kp);
+    }
+    $files["$gh/latest/download/rb-linux-$arch"] = "$tmp/rb-1.2.0";
+    $files["$gh/latest/download/rb-linux-$arch.sig"] = $files["$gh/download/v1.2.0/rb-linux-$arch.sig"];
+    $asset = fn($v, $sig = true) => array_merge([['name' => "rb-linux-$arch", 'size' => 123]], $sig ? [['name' => "rb-linux-$arch.sig", 'size' => 300]] : []);
+    $files['https://api.github.com/repos/example/rb/releases?per_page=' . Market::MAX_VERSIONS] = json_encode([
+        ['tag_name' => 'v1.2.0', 'published_at' => '2026-12-01T00:00:00Z', 'assets' => $asset('1.2.0')],
+        ['tag_name' => 'v1.1.5', 'draft' => true, 'assets' => $asset('1.1.5')],
+        ['tag_name' => 'v1.1.0', 'published_at' => '2026-11-01T00:00:00Z', 'assets' => $asset('1.1.0')],
+        ['tag_name' => 'v1.0.1', 'assets' => $asset('1.0.1', false)],
+        ['tag_name' => 'v1.0.0', 'published_at' => '2026-10-01T00:00:00Z', 'assets' => $asset('1.0.0')],
+        ['tag_name' => 'notes', 'assets' => []],
+    ]);
+    $app = ['id' => 'com.example.rb', 'name' => 'Rb', 'version' => '1.2.0', 'keys' => [$kp[1]], 'downloads' => [$arch => ['url' => "$gh/latest/download/rb-linux-$arch"]]];
+    market_with($app, $files);
+    [$apps, $settings] = apps_for("$tmp/rbm");
+    same('1.2.0', $apps->Install('com.example.rb')['version']);
+
+    $v = $apps->Versions('com.example.rb');
+    same(['1.2.0', '1.1.0', '1.0.1', '1.0.0'], array_column($v['versions'], 'version'), 'no drafts, newest first');
+    same([true, false, false, false], array_column($v['versions'], 'here'));
+    same(false, $v['versions'][2]['signed']);
+    same('2026-11-01', $v['versions'][1]['published']);
+
+    throws(fn() => $apps->Install('com.example.rb', false, '1.0.1'), 'wasn\'t signed');
+    throws(fn() => $apps->Install('com.example.rb', false, '0.9.0'), 'isn\'t one of its versions');
+    // A file that isn't the version it claims to be.
+    $files["$gh/download/v1.0.0/rb-linux-$arch"] = "$tmp/rb-1.1.0";
+    $files["$gh/download/v1.0.0/rb-linux-$arch.sig"] = sign_text("$tmp/rb-1.1.0", $kp);
+    throws(fn() => $apps->Install('com.example.rb', false, '1.0.0'), 'not 1.0.0');
+    // Signed by someone else.
+    $files["$gh/download/v1.0.0/rb-linux-$arch"] = "$tmp/rb-1.0.0";
+    $files["$gh/download/v1.0.0/rb-linux-$arch.sig"] = sign_text("$tmp/rb-1.0.0", keypair());
+    throws(fn() => $apps->Install('com.example.rb', false, '1.0.0'), 'key');
+    same('1.2.0', (new Installed())->Find('com.example.rb')['version'], 'still the newest');
+
+    $files["$gh/download/v1.0.0/rb-linux-$arch.sig"] = sign_text("$tmp/rb-1.0.0", $kp);
+    same('1.1.0', $apps->Install('com.example.rb', false, '1.1.0')['version']);
+    same('1.1.0', $apps->Held('com.example.rb'));
+    $view = $apps->View()['apps'][0];
+    same('1.1.0', $view['held']);
+    same(false, $view['update'], 'no update offered while held');
+    same([], $apps->CheckUpdates());
+    same('1.0.0', $apps->Install('com.example.rb', false, '1.0.0')['version'], 'further back');
+    $apps->Release('com.example.rb');
+    same(null, $apps->Held('com.example.rb'));
+    same(true, $apps->View()['apps'][0]['update']);
+    same('1.2.0', $apps->Install('com.example.rb')['version']);
+    same(null, $apps->Held('com.example.rb'), 'a normal install isn\'t held');
+    $apps->Install('com.example.rb', false, '1.1.0');
+    $apps->Uninstall('com.example.rb', true);
+    same(null, $apps->Held('com.example.rb'), 'uninstalling forgets it');
+
+    // A listing's own versions win; links that aren't GitHub's latest ones name none.
+    $own = $app + ['versions' => [['version' => '1.1.0', 'downloads' => [$arch => ['url' => "$gh/download/v1.1.0/rb-linux-$arch"]]], ['version' => 'bad one', 'downloads' => []]]];
+    market_with($own, $files);
+    same(['1.1.0'], array_column($apps->Versions('com.example.rb')['versions'], 'version'));
+    market_with(['downloads' => [$arch => ['url' => 'https://m.example/rb']]] + $app, $files);
+    ok($apps->Versions('com.example.rb')['error'] !== '', 'no versions without GitHub links');
     Http::$transport = null;
 });
 
@@ -406,6 +515,7 @@ if ($tool !== '' && is_executable($tool) && str_contains((string)shell_exec(esca
         $sig = file_get_contents("$built.sig");
         $key = Signature::Parse($sig)['key'];
         same($id, Payload::Manifest($built)['id']);
+        ok(Payload::Packed($built), 'a --protect pack build reads as packed');
 
         $run = function (string $args) use ($tool) {
             exec(escapeshellarg($tool) . " $args 2>&1", $o, $c);

@@ -18,6 +18,9 @@ It offers to add itself to your applications.
 - **Installed**: every phpxe-desktop app on this computer, however it was installed (by xe-market, by hand with
   `<app> --install`, or for everyone with `--system`). Open, update, uninstall (with or without its data).
   **Check for updates** asks each app's signature whether a newer file is out.
+- **Versions** (in an app's details): every version of it, to go back to an older one when an update goes wrong.
+  An older version goes through every check below, like any install, and is **kept** there (no updates offered)
+  until you choose **Let it update**. Its data stays as the newer version left it.
 - **Sources**: the apps lists it reads. It starts with the default market (`market/apps.json` in this repository); add
   anyone's list by its https:// address, order them (the first one that lists an app wins), remove them, or go back to
   the default.
@@ -37,7 +40,9 @@ Nothing of an app runs until all of these pass:
 3. The download's SHA-256 must be the one signed (and the listing's `sha256`, when it gives one), and the Ed25519
    signature must verify.
 4. The file must be a phpxe-desktop app (its payload is read without running it) whose `phpxe-desktop.json` has the
-   listed id, and not older than the installed version.
+   listed id, and not older than the installed version (unless you chose that version: then it must be exactly it).
+   A list that says `"requires": ["packed"]` (the default market does) only installs apps whose code is packed
+   (`build.protect` `pack`: one compressed phar, no PHP source unpacked onto your computer).
 5. Then `<file> --install`: phpxe-desktop's own installer adds the command, the menu entry, the icon and file types,
    and `--uninstall` takes exactly those away again.
 
@@ -54,6 +59,7 @@ A market is one JSON file served over https:// (a GitHub repository's raw file w
     "name": "My apps",
     "description": "What this list is.",
     "homepage": "https://example.com",
+    "requires": ["packed"],
     "apps": [
         {
             "id": "com.example.notes",
@@ -84,6 +90,11 @@ A market is one JSON file served over https:// (a GitHub repository's raw file w
   and no `version`, the list never needs changing for a new release (the signature says whether an installed copy is
   current). With `version`, updates are seen without asking anything online.
 - `icon`: PNG, JPEG or WebP over https.
+- `requires: ["packed"]` (optional, for the whole list): installs refuse an app whose file doesn't carry its code packed.
+- **Versions**: with GitHub's `releases/latest/download/<file>` links, every release of that repository that has the
+  same files (and their `.sig`) is offered as a version to go back to (asked from GitHub's API, once an hour). Elsewhere,
+  list them: `"versions": [{ "version": "1.1.0", "published": "2026-11-01", "downloads": { "x86_64": { "url": "…" } } }]`
+  (newest first, at most 30).
 - Everything is cleaned: unknown keys are ignored, text is cut to size, links must be https, an entry that doesn't
   qualify is left out.
 
@@ -103,7 +114,7 @@ change the listing's keys to `[new, backup]`. See phpxe-desktop's README "A back
 ### Adding an app to the default market
 
 Open a pull request that adds an entry to `market/apps.json`. The app must be a phpxe-desktop app, released with
-signed files, and its listing's key must be the one its releases are signed with (`php bin/market.php check` says).
+signed files whose code is packed (`"build": { "protect": "pack" }`), and its listing's key must be the one its releases are signed with (`php bin/market.php check` says).
 
 ## Develop
 

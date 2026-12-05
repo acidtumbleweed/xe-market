@@ -9,6 +9,12 @@ components/ → build/ by `composer build`), plain JS in public/js/market.js, se
   `vouched` = signer + endorsers whose `endorsed-by` verifies) then `Accepts` again; `Payload::Manifest` id = listed,
   not older; `<file> --install`; pin `NextPinned()` (a listing never adds a key; a vouched-for rotation drops keys the
   listing dropped). `Trust()` = the listing's keys, only by the person. Keep the order and every refusal a test.
+- **Packed lists**: a list with `"requires": ["packed"]` (market/apps.json has it) gives its apps `packed`; `Install`
+  refuses a file that isn't `Payload::Packed` (app/app.phar + only the manifest and icon beside it).
+- **Versions** = `Market::Versions` (the listing's `versions`, else GitHub releases of the repo its
+  `releases/latest/download/<file>` links name, cached `FRESH` in releases-<sha1>.json; unsigned ones shown, not
+  installable). `Install($id, …, $version)` = that version's files, every check, manifest version must equal it, and
+  setting `held` (id => version) until `Release()`/a normal install/uninstall; held apps get no `update`/CheckUpdates.
 - **Listings are other people's data**: every entry goes through `Market::Clean()` (ids like phpxe-desktop's, https
   links only, arches `ARCHES`, text cut to size); the page builds everything with textContent (`h()` in market.js),
   never innerHTML. Icons only PNG/JPEG/WebP by magic bytes (`Apps::ImageType`), failures remembered (`.miss`).

@@ -42,8 +42,32 @@ final class Payload
         return $m;
     }
 
-    /** One file from the zip at [$start, $start + $len) of $file. */
-    private static function Entry(string $file, int $start, int $len, string $name): ?string
+    /** The names of every file in the app (app/…, runtime/…), or null when the zip can't be read. */
+    public static function Names(string $file): ?array
+    {
+        $p = self::Find($file);
+        $d = $p === null ? null : self::Directory($file, $p['start'], $p['len']);
+        return $d === null ? null : array_keys($d);
+    }
+
+    /**
+     * Whether the app's code is packed (build.protect "pack"): one app/app.phar and no PHP source beside it, so
+     * none is ever unpacked onto the computer. Only the manifest and the icon may sit next to the phar.
+     */
+    public static function Packed(string $file): bool
+    {
+        $names = self::Names($file);
+        if ($names === null || !in_array('app/app.phar', $names, true))
+            return false;
+        foreach ($names as $n)
+            if (str_starts_with($n, 'app/') && !str_ends_with($n, '/') && $n !== 'app/app.phar' && $n !== self::MANIFEST
+                && !preg_match('~^app/[^/]+\.(png|svg|ico|jpe?g|webp)$~i', $n))
+                return false;
+        return true;
+    }
+
+    /** The zip's central directory: name => [method, comp, size, local]. */
+    private static function Directory(string $file, int $start, int $len): ?array
     {
         $tailLen = min($len, 65_557); // the end record + the longest comment
         $tail = self::ReadAt($file, $start + $len - $tailLen, $tailLen);
@@ -56,33 +80,38 @@ final class Payload
         $cd = self::ReadAt($file, $start + $end['cdOffset'], $end['cdSize']);
         if ($cd === null)
             return null;
+        $out = [];
         for ($i = 0, $pos = 0; $i < $end['entries'] && $pos + 46 <= strlen($cd); $i++)
         {
             if (substr($cd, $pos, 4) !== "PK\x01\x02")
                 return null;
             $h = unpack('vmethod', substr($cd, $pos + 10, 2)) + unpack('Vcomp/Vsize/vname/vextra/vcomment', substr($cd, $pos + 20, 14))
                 + unpack('Vlocal', substr($cd, $pos + 42, 4));
-            $entry = substr($cd, $pos + 46, $h['name']);
+            $out[substr($cd, $pos + 46, $h['name'])] = $h;
             $pos += 46 + $h['name'] + $h['extra'] + $h['comment'];
-            if ($entry !== $name)
-                continue;
-            if ($h['size'] > self::MAX_MANIFEST || $h['comp'] > self::MAX_MANIFEST || $h['local'] + 30 > $len)
-                return null;
-            $local = self::ReadAt($file, $start + $h['local'], 30);
-            if ($local === null || substr($local, 0, 4) !== "PK\x03\x04")
-                return null;
-            $l = unpack('vname/vextra', substr($local, 26, 4));
-            $data = $h['comp'] === 0 ? '' : self::ReadAt($file, $start + $h['local'] + 30 + $l['name'] + $l['extra'], $h['comp']);
-            if ($data === null)
-                return null;
-            $out = match ($h['method']) {
-                0 => $data,
-                8 => @gzinflate($data, self::MAX_MANIFEST),
-                default => false,
-            };
-            return $out === false || strlen($out) !== $h['size'] ? null : $out;
         }
-        return null;
+        return $out;
+    }
+
+    /** One file from the zip at [$start, $start + $len) of $file. */
+    private static function Entry(string $file, int $start, int $len, string $name): ?string
+    {
+        $h = self::Directory($file, $start, $len)[$name] ?? null;
+        if ($h === null || $h['size'] > self::MAX_MANIFEST || $h['comp'] > self::MAX_MANIFEST || $h['local'] + 30 > $len)
+            return null;
+        $local = self::ReadAt($file, $start + $h['local'], 30);
+        if ($local === null || substr($local, 0, 4) !== "PK\x03\x04")
+            return null;
+        $l = unpack('vname/vextra', substr($local, 26, 4));
+        $data = $h['comp'] === 0 ? '' : self::ReadAt($file, $start + $h['local'] + 30 + $l['name'] + $l['extra'], $h['comp']);
+        if ($data === null)
+            return null;
+        $out = match ($h['method']) {
+            0 => $data,
+            8 => @gzinflate($data, self::MAX_MANIFEST),
+            default => false,
+        };
+        return $out === false || strlen($out) !== $h['size'] ? null : $out;
     }
 
     private static function ReadAt(string $file, int $offset, int $len): ?string

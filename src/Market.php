@@ -16,6 +16,7 @@ final class Market
     public const MAX_BYTES = 2_000_000;
     public const ARCHES = ['x86_64', 'aarch64'];
     public const MAX_KEYS = 4;
+    public const MAX_VERSIONS = 30;
 
     public function __construct(private Settings $settings, private string $cacheDir)
     {
@@ -102,7 +103,7 @@ final class Market
                 $out['error'] = "$error (showing what it listed before)";
             }
             else
-                $out = ['url' => $url, 'name' => Http::Host($url), 'description' => '', 'homepage' => '', 'apps' => [], 'error' => $error, 'copy' => false];
+                $out = ['url' => $url, 'name' => Http::Host($url), 'description' => '', 'homepage' => '', 'apps' => [], 'error' => $error, 'copy' => false, 'packed' => false];
         }
         $out['at'] = time();
         @mkdir($this->cacheDir, 0775, true);
@@ -112,7 +113,7 @@ final class Market
 
     public static function Parse(string $body, string $url): array
     {
-        $base = ['url' => $url, 'name' => Http::Host($url), 'description' => '', 'homepage' => '', 'apps' => [], 'error' => '', 'copy' => false];
+        $base = ['url' => $url, 'name' => Http::Host($url), 'description' => '', 'homepage' => '', 'apps' => [], 'error' => '', 'copy' => false, 'packed' => false];
         if (strlen($body) > self::MAX_BYTES)
             return ['error' => 'That list is too big.'] + $base;
         $data = json_decode($body, true);
@@ -121,6 +122,8 @@ final class Market
         $base['name'] = self::Text($data['name'] ?? '', 60) ?: Http::Host($url);
         $base['description'] = self::Text($data['description'] ?? '', 300);
         $base['homepage'] = self::Link($data['homepage'] ?? '');
+        // "requires": ["packed"] = every app it lists must carry its code packed (build.protect "pack"): installs refuse one that doesn't.
+        $base['packed'] = in_array('packed', is_array($data['requires'] ?? null) ? $data['requires'] : [], true);
         $seen = [];
         foreach ($data['apps'] as $a)
             if (is_array($a) && ($clean = self::Clean($a)) !== null && !isset($seen[$clean['id']]))
@@ -143,22 +146,14 @@ final class Market
         $name = self::Text($a['name'] ?? '', 60);
         if (!self::ValidId($id) || $name === '')
             return null;
-        $downloads = [];
-        foreach (is_array($a['downloads'] ?? null) ? $a['downloads'] : [] as $arch => $d)
-        {
-            if (!in_array($arch, self::ARCHES, true) || !is_array($d) || !Http::Https((string)($d['url'] ?? '')))
-                continue;
-            $sig = (string)($d['sig'] ?? '');
-            $sha = strtolower((string)($d['sha256'] ?? ''));
-            $downloads[$arch] = [
-                'url' => $d['url'],
-                'sig' => Http::Https($sig) ? $sig : $d['url'] . '.sig',
-                'sha256' => preg_match('~^[0-9a-f]{64}$~', $sha) ? $sha : '',
-                'size' => max(0, (int)($d['size'] ?? 0)),
-            ];
-        }
+        $downloads = self::Downloads($a['downloads'] ?? null);
         if (!$downloads)
             return null;
+        // "versions": older releases people may go back to, newest first (else read from GitHub: Versions()).
+        $versions = [];
+        foreach (is_array($a['versions'] ?? null) ? array_slice($a['versions'], 0, self::MAX_VERSIONS) : [] as $v)
+            if (is_array($v) && self::ValidVersion($vv = trim((string)($v['version'] ?? ''))) && ($vd = self::Downloads($v['downloads'] ?? null)))
+                $versions[] = ['version' => $vv, 'published' => self::Text($v['published'] ?? '', 30), 'prerelease' => !empty($v['prerelease']), 'downloads' => $vd];
         // "keys": the publisher's keys (main + backup); an older single "key" counts as a list of one.
         $keys = [];
         foreach (is_array($a['keys'] ?? null) ? $a['keys'] : [$a['key'] ?? ''] as $k)
@@ -176,14 +171,104 @@ final class Market
             'description' => self::Text($a['description'] ?? '', 1200),
             'publisher' => self::Text($a['publisher'] ?? '', 60),
             'keys' => array_slice($keys, 0, self::MAX_KEYS),
-            'version' => preg_match('~^[0-9][0-9A-Za-z.\-+]*$~', $version) ? $version : '',
+            'version' => self::ValidVersion($version) ? $version : '',
             'homepage' => self::Link($a['homepage'] ?? ''),
             'repository' => self::Link($a['repository'] ?? ''),
             'icon' => self::Link($a['icon'] ?? ''),
             'license' => self::Text($a['license'] ?? '', 30),
             'categories' => array_slice(array_values(array_unique($tags)), 0, 6),
             'downloads' => $downloads,
+            'versions' => $versions,
         ];
+    }
+
+    public static function ValidVersion(string $v): bool
+    {
+        return strlen($v) <= 30 && (bool)preg_match('~^[0-9][0-9A-Za-z.\-+]*$~', $v);
+    }
+
+    /** A listing's downloads (arch => url, sig, sha256, size), only https and known arches. */
+    private static function Downloads(mixed $list): array
+    {
+        $downloads = [];
+        foreach (is_array($list) ? $list : [] as $arch => $d)
+        {
+            if (!in_array($arch, self::ARCHES, true) || !is_array($d) || !Http::Https((string)($d['url'] ?? '')))
+                continue;
+            $sig = (string)($d['sig'] ?? '');
+            $sha = strtolower((string)($d['sha256'] ?? ''));
+            $downloads[$arch] = [
+                'url' => $d['url'],
+                'sig' => Http::Https($sig) ? $sig : $d['url'] . '.sig',
+                'sha256' => preg_match('~^[0-9a-f]{64}$~', $sha) ? $sha : '',
+                'size' => max(0, (int)($d['size'] ?? 0)),
+            ];
+        }
+        return $downloads;
+    }
+
+    /**
+     * Every version of a listed app people can install, newest first: the listing's own "versions", else, when its
+     * downloads are GitHub's releases/latest/download/<file> links, every GitHub release of that repository that has
+     * those files (asked once an hour). ['versions' => [[version, tag, published, prerelease, signed, downloads]], 'error'].
+     */
+    public function Versions(array $a, bool $fresh = false): array
+    {
+        if ($a['versions'])
+            return ['versions' => array_map(fn($v) => $v + ['tag' => $v['version'], 'signed' => true], $a['versions']), 'error' => ''];
+        $repo = null;
+        $assets = [];
+        foreach ($a['downloads'] as $arch => $d)
+        {
+            if (!preg_match('~^https://github\.com/([A-Za-z0-9_.\-]+/[A-Za-z0-9_.\-]+)/releases/latest/download/([^/?#]+)$~', $d['url'], $m)
+                || ($repo !== null && $repo !== $m[1]) || $d['sig'] !== $d['url'] . '.sig')
+                return ['versions' => [], 'error' => 'Its listing doesn\'t name older versions.'];
+            $repo = $m[1];
+            $assets[$arch] = rawurldecode($m[2]);
+        }
+        if ($repo === null)
+            return ['versions' => [], 'error' => 'Its listing doesn\'t name older versions.'];
+        $cache = $this->cacheDir . '/releases-' . sha1($repo) . '.json';
+        $data = json_decode((string)@file_get_contents($cache), true);
+        if ($fresh || !is_array($data) || time() - (int)@filemtime($cache) >= self::FRESH)
+        {
+            $body = Http::Get("https://api.github.com/repos/$repo/releases?per_page=" . self::MAX_VERSIONS, 4_000_000);
+            $got = $body === null ? null : json_decode($body, true);
+            if (is_array($got) && array_is_list($got))
+            {
+                $data = $got;
+                @mkdir($this->cacheDir, 0775, true);
+                @file_put_contents($cache, json_encode($data, JSON_UNESCAPED_SLASHES));
+            }
+            elseif (!is_array($data))
+                return ['versions' => [], 'error' => "GitHub didn't answer about $repo's releases (it allows 60 questions an hour without signing in): try again later."];
+        }
+        $out = [];
+        foreach ($data as $r)
+        {
+            $tag = (string)($r['tag_name'] ?? '');
+            $version = preg_replace('~^v~', '', $tag);
+            if (!empty($r['draft']) || !self::ValidVersion($version) || !preg_match('~^[A-Za-z0-9._\-+]+$~', $tag))
+                continue;
+            $have = [];
+            foreach ($r['assets'] ?? [] as $f)
+                $have[(string)($f['name'] ?? '')] = (int)($f['size'] ?? 0);
+            $downloads = [];
+            $signed = true;
+            foreach ($assets as $arch => $name)
+            {
+                if (!isset($have[$name]))
+                    continue;
+                $url = "https://github.com/$repo/releases/download/" . rawurlencode($tag) . '/' . rawurlencode($name);
+                $downloads[$arch] = ['url' => $url, 'sig' => "$url.sig", 'sha256' => '', 'size' => $have[$name]];
+                $signed = $signed && isset($have["$name.sig"]);
+            }
+            if ($downloads)
+                $out[] = ['version' => $version, 'tag' => $tag, 'published' => substr((string)($r['published_at'] ?? ''), 0, 10),
+                    'prerelease' => !empty($r['prerelease']), 'signed' => $signed, 'downloads' => $downloads];
+        }
+        usort($out, fn($x, $y) => version_compare($y['version'], $x['version']));
+        return ['versions' => $out, 'error' => ''];
     }
 
     public function ReadAll(bool $fresh = false): array
@@ -197,7 +282,7 @@ final class Market
         $all = [];
         foreach ($sources ?? $this->ReadAll($fresh) as $s)
             foreach ($s['apps'] as $a)
-                $all[$a['id']] ??= $a + ['source' => $s['name'], 'sourceUrl' => $s['url']];
+                $all[$a['id']] ??= $a + ['source' => $s['name'], 'sourceUrl' => $s['url'], 'packed' => !empty($s['packed'])];
         return $all;
     }
 

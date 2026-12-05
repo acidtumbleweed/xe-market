@@ -55,6 +55,7 @@ function hasUpdate(app) {
 
 function status(app) {
   if (app.installed?.system) return h('span', { class: 'tag' }, 'For everyone');
+  if (app.held) return h('span', { class: 'tag', title: 'You went back to this version: no updates are offered until you let it update.' }, `Kept at ${app.held}`);
   if (hasUpdate(app)) return h('span', { class: 'tag accent' }, 'Update');
   if (app.installed) return h('span', { class: 'tag good' }, 'Installed');
   if (app.state === 'unsigned') return h('span', { class: 'tag bad' }, 'Not signed');
@@ -73,6 +74,7 @@ function buttons(app, big = false) {
     else if (hasUpdate(app)) out.push(h('button', { type: 'button', class: 'primary', onclick: () => install(app) }, 'Update'));
     else if (big) out.push(h('button', { type: 'button', onclick: () => install(app) }, 'Reinstall'));
   }
+  if (app.held && big && !app.installed?.system) out.push(h('button', { type: 'button', onclick: () => unhold(app) }, 'Let it update'));
   if (app.state === 'key_changed' && big) out.push(h('button', { type: 'button', class: 'danger', onclick: () => trust(app) }, 'Trust the new keys…'));
   if (app.installed && !app.installed.system && big) out.push(h('button', { type: 'button', class: 'danger', onclick: () => uninstall(app) }, 'Uninstall…'));
   return out;
@@ -170,8 +172,61 @@ function details(app) {
     app.description ? h('p', { class: 'description' }, app.description) : null,
     h('dl', { class: 'facts' }, facts.flatMap(([k, v]) => [h('dt', {}, k), h('dd', {}, v)])),
     links.length ? h('p', { class: 'links' }, links.map(([k, u]) => h('a', { href: u, target: '_blank', rel: 'noopener' }, k))) : null,
-    app.categories.length ? h('p', {}, app.categories.map((c) => h('span', { class: 'tag' }, c))) : null));
+    app.categories.length ? h('p', {}, app.categories.map((c) => h('span', { class: 'tag' }, c))) : null,
+    app.listed && app.state === 'available' && !app.installed?.system ? versionsBox(app) : null));
   pane.hidden = false;
+}
+
+// Older versions, to go back to one: the same checks as any install, and it's kept there until "Let it update".
+function versionsBox(app) {
+  const box = h('details', { class: 'versions' }, h('summary', {}, 'Versions'), h('p', { class: 'muted small' }, 'Reading its versions…'));
+  let loaded = false;
+  box.addEventListener('toggle', async () => {
+    if (!box.open || loaded) return;
+    loaded = true;
+    try {
+      const r = await api(`/api/versions?id=${encodeURIComponent(app.id)}`);
+      const rows = r.versions.map((v) => h('li', { class: 'version' },
+        h('b', {}, v.version), ' ',
+        v.prerelease ? h('span', { class: 'tag' }, 'Pre-release') : null,
+        v.here ? h('span', { class: 'tag good' }, 'Installed') : null,
+        h('span', { class: 'muted small' }, [v.published, size(v.size)].filter(Boolean).join(' · ')),
+        h('span', { class: 'spacer' }),
+        !v.signed ? h('span', { class: 'muted small' }, 'Not signed')
+          : !v.forThis ? h('span', { class: 'muted small' }, 'Not for this computer')
+          : v.here ? null
+          : h('button', { type: 'button', onclick: () => installVersion(app, v.version) }, app.installed && cmp(v.version, app.installed.version) < 0 ? 'Go back to this' : 'Install this')));
+      box.replaceChildren(...[box.firstChild,
+        r.error ? h('p', { class: 'muted small' }, r.error) : null,
+        rows.length ? h('ul', { class: 'version-list' }, rows) : (r.error ? null : h('p', { class: 'muted small' }, 'No versions found.')),
+        h('p', { class: 'muted small' }, 'An older version is checked like any install (its signature, its publisher\'s keys) and is kept until you choose "Let it update". Its data stays as the newer version left it: an app may not read data a newer version wrote.')].filter(Boolean));
+    } catch (e) { box.replaceChildren(box.firstChild, h('p', { class: 'small bad-text' }, e.message)); }
+  });
+  return box;
+}
+
+function cmp(a, b) {
+  const pa = String(a).split(/[.+-]/), pb = String(b).split(/[.+-]/);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+    const x = parseInt(pa[i] ?? '0', 10) || 0, y = parseInt(pb[i] ?? '0', 10) || 0;
+    if (x !== y) return x - y;
+  }
+  return 0;
+}
+
+async function installVersion(app, version) {
+  if (app.installed && cmp(version, app.installed.version) < 0
+    && !confirm(`Go back to ${app.name} ${version}?\n\nIt replaces ${app.installed.version} and stays at ${version} until you choose "Let it update". Its data is kept.`)) return;
+  await install(app, version);
+}
+
+async function unhold(app) {
+  try {
+    await api('/api/unhold', { id: app.id });
+    toast(`${app.name} will be offered updates again.`);
+    await load();
+    checkUpdates(true);
+  } catch (e) { toast(e.message, true); }
 }
 
 function closeDetails() {
@@ -181,7 +236,7 @@ function closeDetails() {
 
 const STAGES = { signature: 'Checking its signature…', download: 'Downloading', checking: 'Checking the download…', installing: 'Installing…', done: 'Done' };
 
-async function install(app) {
+async function install(app, version) {
   state.busy.add(app.id);
   render();
   let polling = true;
@@ -201,7 +256,7 @@ async function install(app) {
   };
   poll();
   try {
-    const r = await api('/api/install', { id: app.id });
+    const r = await api('/api/install', version ? { id: app.id, version } : { id: app.id });
     toast(r.self ? `${r.name} ${r.version} is installed: close xe-market and open it again to use it.` : `${r.name} ${r.version} is installed.`);
   } catch (e) {
     toast(`${app.name}: ${e.message}`, true);

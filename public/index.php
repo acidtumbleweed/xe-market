@@ -5,9 +5,10 @@
  *
  *   GET  /                    the page (Discover, Installed, Sources; drawn by js/market.js)
  *   GET  /api/apps[?fresh=1]  every listed app with what's installed, and the sources
+ *   GET  /api/versions?id=    a listed app's versions (to go back to an older one)
  *   GET  /api/progress?id=    how an install is going
  *   GET  /icon?id=            an app's icon
- *   POST /api/install|uninstall|open|trust|updates, /api/sources/add|remove|move|reset
+ *   POST /api/install (version = a chosen one, held there)|unhold|uninstall|open|trust|updates, /api/sources/add|remove|move|reset
  *
  * POSTs need header X-Xe-Market: 1 and a local Host (another site can't send that without asking first).
  * It runs the same in phpxe-desktop and in a browser (php -S 127.0.0.1:8170 -t public).
@@ -69,7 +70,8 @@ if ($method === 'POST')
     try
     {
         match ($path) {
-            '/api/install' => json_out(['ok' => true] + $apps->Install($id, !empty($b['allowOlder']))),
+            '/api/install' => json_out(['ok' => true] + $apps->Install($id, !empty($b['allowOlder']), str_in($b, 'version') ?: null)),
+            '/api/unhold' => json_out(['ok' => true] + ($apps->Release($id) ?? [])),
             '/api/uninstall' => json_out(['ok' => true, 'out' => $apps->Uninstall($id, !empty($b['purge']))]),
             '/api/open' => json_out(['ok' => true] + ($apps->Open($id) ?? [])),
             '/api/trust' => json_out(['ok' => true] + ($apps->Trust($id) ?? [])),
@@ -89,6 +91,18 @@ if ($method === 'POST')
 
 if ($path === '/api/apps')
     json_out($apps->View(!empty($_GET['fresh'])));
+
+if ($path === '/api/versions')
+{
+    try
+    {
+        json_out($apps->Versions((string)($_GET['id'] ?? ''), !empty($_GET['fresh'])));
+    }
+    catch (\RuntimeException $e)
+    {
+        json_out(['error' => $e->getMessage()], 422);
+    }
+}
 
 if ($path === '/api/progress')
     json_out($apps->ReadProgress((string)($_GET['id'] ?? '')) ?? ['stage' => '']);

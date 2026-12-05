@@ -3,6 +3,7 @@
     "name": "xe-market",
     "description": "The phpxe-desktop apps made alongside phpxe-desktop, each signed by its publisher.",
     "homepage": "https://github.com/acidtumbleweed/xe-market",
+    "requires": ["packed"],
     "apps": [
         {
             "id": "com.acidtumbleweed.xedeveloper",

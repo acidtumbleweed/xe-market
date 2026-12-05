@@ -1,0 +1,128 @@
+<?php
+
+/*
+ * xe-market's front controller: every request that isn't a file in public/ comes here.
+ *
+ *   GET  /                    the page (Discover, Installed, Sources; drawn by js/market.js)
+ *   GET  /api/apps[?fresh=1]  every listed app with what's installed, and the sources
+ *   GET  /api/progress?id=    how an install is going
+ *   GET  /icon?id=            an app's icon
+ *   POST /api/install|uninstall|open|trust|updates, /api/sources/add|remove|move|reset
+ *
+ * POSTs need header X-Xe-Market: 1 and a local Host (another site can't send that without asking first).
+ * It runs the same in phpxe-desktop and in a browser (php -S 127.0.0.1:8170 -t public).
+ */
+
+use Acidtumbleweed\Phpxe\Assembly\AssemblyLoader;
+use Acidtumbleweed\Phpxe\Assembly\Pipeline\Import\PhpImporter;
+use Phpxe\Desktop\Desktop;
+use XeMarket\Apps;
+use XeMarket\Installed;
+use XeMarket\Market;
+use XeMarket\Settings;
+
+require __DIR__ . '/../vendor/autoload.php';
+
+$desktop = Desktop::IsDesktop();
+$dataDir = $desktop ? Desktop::DataDir() : (getenv('XEMARKET_DATA') ?: __DIR__ . '/../storage/data');
+$cacheDir = $desktop ? Desktop::CacheDir() : (getenv('XEMARKET_CACHE') ?: __DIR__ . '/../storage/cache');
+@mkdir($dataDir, 0775, true);
+@mkdir($cacheDir, 0775, true);
+
+$settings = new Settings($dataDir . '/settings.json');
+$market = new Market($settings, $cacheDir);
+$apps = new Apps($market, new Installed(), $settings, $cacheDir);
+
+$method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
+$path = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH);
+
+function json_out(mixed $data, int $status = 200): never
+{
+    http_response_code($status);
+    header('Content-Type: application/json');
+    header('Cache-Control: no-store');
+    echo json_encode($data, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+    exit;
+}
+
+function body(): array
+{
+    $data = json_decode((string)file_get_contents('php://input'), true);
+    return is_array($data) ? $data : [];
+}
+
+function str_in(array $b, string $k): string
+{
+    return is_string($b[$k] ?? null) ? trim($b[$k]) : '';
+}
+
+if ($method === 'POST')
+{
+    $host = preg_replace('~:\d+$~', '', strtolower($_SERVER['HTTP_HOST'] ?? ''));
+    if (($_SERVER['HTTP_X_XE_MARKET'] ?? '') !== '1' || !in_array($host, ['127.0.0.1', 'localhost', '[::1]'], true))
+        json_out(['error' => 'Not from xe-market.'], 403);
+    $b = body();
+    $id = str_in($b, 'id');
+    // Installs take a while: the browser shouldn't hold the session, and closing the window shouldn't stop one halfway.
+    ignore_user_abort(true);
+    set_time_limit(0);
+    try
+    {
+        match ($path) {
+            '/api/install' => json_out(['ok' => true] + $apps->Install($id, !empty($b['allowOlder']))),
+            '/api/uninstall' => json_out(['ok' => true, 'out' => $apps->Uninstall($id, !empty($b['purge']))]),
+            '/api/open' => json_out(['ok' => true] + ($apps->Open($id) ?? [])),
+            '/api/trust' => json_out(['ok' => true] + ($apps->Trust($id) ?? [])),
+            '/api/updates' => json_out(['ok' => true, 'updates' => $apps->CheckUpdates()]),
+            '/api/sources/add' => json_out(['ok' => true, 'source' => array_diff_key($market->AddSource(str_in($b, 'url')), ['apps' => 1])]),
+            '/api/sources/remove' => json_out(['ok' => true] + ($market->RemoveSource(str_in($b, 'url')) ?? [])),
+            '/api/sources/move' => json_out(['ok' => true] + ($market->MoveSource(str_in($b, 'url'), (int)($b['by'] ?? 0)) ?? [])),
+            '/api/sources/reset' => json_out(['ok' => true] + ($market->ResetSources() ?? [])),
+            default => json_out(['error' => 'Not found'], 404),
+        };
+    }
+    catch (\InvalidArgumentException | \RuntimeException $e)
+    {
+        json_out(['error' => $e->getMessage()], 422);
+    }
+}
+
+if ($path === '/api/apps')
+    json_out($apps->View(!empty($_GET['fresh'])));
+
+if ($path === '/api/progress')
+    json_out($apps->ReadProgress((string)($_GET['id'] ?? '')) ?? ['stage' => '']);
+
+if ($path === '/icon')
+{
+    $icon = $apps->Icon((string)($_GET['id'] ?? ''));
+    if ($icon === null)
+    {
+        http_response_code(404);
+        exit;
+    }
+    header('Content-Type: ' . $icon['type']);
+    header('Cache-Control: max-age=3600');
+    header('X-Content-Type-Options: nosniff');
+    readfile($icon['file']);
+    exit;
+}
+
+if ($path === '/' || $path === '/index.php')
+{
+    $page = dirname(__DIR__) . '/build/index.php';
+    if (!is_file($page))
+    {
+        http_response_code(500);
+        echo 'Run composer build first.';
+        exit;
+    }
+    header('Content-Security-Policy: default-src \'self\'; img-src \'self\' data:; style-src \'self\'; script-src \'self\'');
+    (new AssemblyLoader(dirname(__DIR__) . '/build', new PhpImporter()))->Context('index')
+        ->Set('arch', Market::Arch())
+        ->Execute();
+    exit;
+}
+
+http_response_code(404);
+echo 'Not found';

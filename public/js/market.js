@@ -1,0 +1,290 @@
+// xe-market's page: Discover (every listed app), Installed (every phpxe-desktop app here), Sources.
+// Everything shown is built with textContent (listings are other people's text).
+
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+
+function h(tag, attrs = {}, ...children) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (v === false || v == null) continue;
+    if (k === 'class') el.className = v;
+    else if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
+    else el.setAttribute(k, v === true ? '' : v);
+  }
+  for (const c of children.flat()) if (c != null && c !== false) el.append(c instanceof Node ? c : String(c));
+  return el;
+}
+
+async function api(path, body) {
+  const opts = body === undefined ? {} : { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Xe-Market': '1' }, body: JSON.stringify(body) };
+  const res = await fetch(path, opts);
+  const data = await res.json().catch(() => ({ error: `The app answered ${res.status}.` }));
+  if (!res.ok || data.error) throw new Error(data.error || `The app answered ${res.status}.`);
+  return data;
+}
+
+let toastTimer;
+function toast(text, bad = false) {
+  const t = $('[data-toast]');
+  t.textContent = text;
+  t.classList.toggle('bad', bad);
+  t.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => (t.hidden = true), bad ? 9000 : 4000);
+}
+
+const state = { data: null, tab: 'discover', category: '', query: '', busy: new Set(), updates: {} };
+
+function size(bytes) {
+  if (!bytes) return '';
+  return bytes > 1e6 ? `${(bytes / 1e6).toFixed(1)} MB` : `${Math.round(bytes / 1e3)} KB`;
+}
+
+function icon(app) {
+  const letter = h('span', { class: 'icon letter', 'aria-hidden': 'true' }, (app.name || '?').slice(0, 1).toUpperCase());
+  if (!app.icon) return letter;
+  const img = h('img', { class: 'icon', src: `/icon?id=${encodeURIComponent(app.id)}`, alt: '', loading: 'lazy' });
+  img.addEventListener('error', () => img.replaceWith(letter));
+  return img;
+}
+
+function hasUpdate(app) {
+  return !!app.installed && (app.update || state.updates[app.id] === true);
+}
+
+function status(app) {
+  if (app.installed?.system) return h('span', { class: 'tag' }, 'For everyone');
+  if (hasUpdate(app)) return h('span', { class: 'tag accent' }, 'Update');
+  if (app.installed) return h('span', { class: 'tag good' }, 'Installed');
+  if (app.state === 'unsigned') return h('span', { class: 'tag bad' }, 'Not signed');
+  if (app.state === 'key_changed') return h('span', { class: 'tag bad' }, 'Key changed');
+  if (app.state === 'unavailable') return h('span', { class: 'tag' }, 'Not for this computer');
+  return null;
+}
+
+function buttons(app, big = false) {
+  const out = [];
+  const busy = state.busy.has(app.id);
+  if (busy) return [h('div', { class: 'progress', 'data-progress': app.id }, h('div', { class: 'progress-bar' }), h('span', {}, 'Starting…'))];
+  if (app.installed?.present) out.push(h('button', { type: 'button', class: hasUpdate(app) ? '' : 'primary', onclick: () => open(app) }, 'Open'));
+  if (app.listed && app.state === 'available' && !app.installed?.system) {
+    if (!app.installed) out.push(h('button', { type: 'button', class: 'primary', onclick: () => install(app) }, 'Install'));
+    else if (hasUpdate(app)) out.push(h('button', { type: 'button', class: 'primary', onclick: () => install(app) }, 'Update'));
+    else if (big) out.push(h('button', { type: 'button', onclick: () => install(app) }, 'Reinstall'));
+  }
+  if (app.state === 'key_changed' && big) out.push(h('button', { type: 'button', class: 'danger', onclick: () => trust(app) }, 'Trust the new key…'));
+  if (app.installed && !app.installed.system && big) out.push(h('button', { type: 'button', class: 'danger', onclick: () => uninstall(app) }, 'Uninstall…'));
+  return out;
+}
+
+function card(app) {
+  return h('article', { class: 'card', tabindex: '0', onclick: (e) => { if (!e.target.closest('button')) details(app); }, onkeydown: (e) => { if (e.key === 'Enter' && e.target === e.currentTarget) details(app); } },
+    h('div', { class: 'card-head' }, icon(app),
+      h('div', { class: 'card-title' }, h('h3', {}, app.name), h('span', { class: 'muted' }, app.publisher || app.source || (app.installed ? 'Installed here' : '')))),
+    h('p', { class: 'summary' }, app.summary || app.description || ''),
+    h('div', { class: 'card-foot' }, status(app), h('span', { class: 'spacer' }), buttons(app)));
+}
+
+function visible(app) {
+  const q = state.query.toLowerCase();
+  if (q && !`${app.name} ${app.summary} ${app.description} ${app.publisher} ${app.categories.join(' ')}`.toLowerCase().includes(q)) return false;
+  if (state.tab === 'discover') return app.listed && (!state.category || app.categories.includes(state.category));
+  return !!app.installed;
+}
+
+function render() {
+  const d = state.data;
+  if (!d) return;
+  $$('[data-tab]').forEach((b) => b.classList.toggle('active', b.dataset.tab === state.tab));
+  $$('[data-panel]').forEach((p) => (p.hidden = p.dataset.panel !== state.tab));
+  const installed = d.apps.filter((a) => a.installed);
+  const updates = installed.filter(hasUpdate).length;
+  $('[data-installed-count]').textContent = updates ? `${updates} update${updates > 1 ? 's' : ''}` : installed.length || '';
+  $('[data-installed-count]').classList.toggle('accent', updates > 0);
+
+  const cats = [...new Set(d.apps.filter((a) => a.listed).flatMap((a) => a.categories))].sort();
+  $('[data-categories]').replaceChildren(...(cats.length ? ['', ...cats] : []).map((c) =>
+    h('button', { type: 'button', class: `pill${state.category === c ? ' active' : ''}`, onclick: () => { state.category = c; render(); } }, c || 'All')));
+
+  for (const tab of ['discover', 'installed']) {
+    const grid = $(`[data-grid="${tab}"]`);
+    if (state.tab !== tab) continue;
+    const apps = d.apps.filter(visible);
+    if (tab === 'installed') apps.sort((a, b) => hasUpdate(b) - hasUpdate(a) || a.name.localeCompare(b.name));
+    grid.replaceChildren(...(apps.length ? apps.map(card) : [h('p', { class: 'muted empty' },
+      state.query ? 'Nothing matches that.' : tab === 'installed' ? 'No phpxe-desktop apps are installed yet.' : 'The sources list no apps (see Sources).')]));
+  }
+  renderSources();
+  const open = $('[data-details]').dataset.id;
+  if (open && !$('[data-details]').hidden) {
+    const app = d.apps.find((a) => a.id === open);
+    app ? details(app) : closeDetails();
+  }
+}
+
+function renderSources() {
+  const d = state.data;
+  $('[data-sources]').replaceChildren(...d.sources.map((s, i) => h('li', { class: 'source' },
+    h('div', { class: 'source-main' },
+      h('b', {}, s.name), ' ', h('span', { class: 'muted' }, `${s.count} app${s.count === 1 ? '' : 's'}`),
+      h('div', { class: 'muted small url' }, s.url),
+      s.description ? h('div', { class: 'small' }, s.description) : null,
+      s.copy ? h('div', { class: 'small muted' }, 'Showing the copy that came with xe-market (the list couldn\'t be read online).') : null,
+      s.error && !s.copy ? h('div', { class: 'small bad-text' }, s.error) : null),
+    h('div', { class: 'source-actions' },
+      h('button', { type: 'button', title: 'Move up', disabled: i === 0, onclick: () => sourceAction('move', { url: s.url, by: -1 }) }, '↑'),
+      h('button', { type: 'button', title: 'Move down', disabled: i === d.sources.length - 1, onclick: () => sourceAction('move', { url: s.url, by: 1 }) }, '↓'),
+      h('button', { type: 'button', class: 'danger', onclick: () => sourceAction('remove', { url: s.url }) }, 'Remove')))));
+  $('[data-reset-sources]').hidden = d.defaultSources;
+}
+
+async function sourceAction(what, body) {
+  try {
+    await api(`/api/sources/${what}`, body);
+    await load();
+  } catch (e) { toast(e.message, true); }
+}
+
+function details(app) {
+  const pane = $('[data-details]');
+  pane.dataset.id = app.id;
+  const facts = [
+    ['Version', app.installed ? `${app.installed.version || '?'} installed${app.version && app.version !== app.installed.version ? `, ${app.version} listed` : ''}` : app.version],
+    ['Download', size(app.size)],
+    ['Publisher', app.publisher],
+    ['License', app.license],
+    ['Listed by', app.source],
+    ['Id', app.id],
+    ['Publisher key', app.key ? `${app.key.slice(0, 16)}…${app.key.slice(-8)}` : ''],
+    ['Installed at', app.installed?.file],
+  ].filter(([, v]) => v);
+  const links = [['Website', app.homepage], ['Source code', app.repository]].filter(([, u]) => u);
+  pane.replaceChildren(h('div', { class: 'details-box', role: 'dialog', 'aria-label': app.name },
+    h('button', { type: 'button', class: 'close', 'aria-label': 'Close', onclick: closeDetails }, '×'),
+    h('div', { class: 'card-head' }, icon(app), h('div', { class: 'card-title' }, h('h2', {}, app.name), h('span', { class: 'muted' }, app.summary))),
+    h('div', { class: 'actions' }, status(app), buttons(app, true)),
+    app.why ? h('p', { class: 'note' }, app.why) : null,
+    app.installed?.system ? h('p', { class: 'note' }, 'It\'s installed for everyone on this computer, so only an administrator can update or remove it.') : null,
+    app.self && app.installed ? h('p', { class: 'muted small' }, 'This is xe-market itself: after an update, close it and open it again.') : null,
+    app.description ? h('p', { class: 'description' }, app.description) : null,
+    h('dl', { class: 'facts' }, facts.flatMap(([k, v]) => [h('dt', {}, k), h('dd', {}, v)])),
+    links.length ? h('p', { class: 'links' }, links.map(([k, u]) => h('a', { href: u, target: '_blank', rel: 'noopener' }, k))) : null,
+    app.categories.length ? h('p', {}, app.categories.map((c) => h('span', { class: 'tag' }, c))) : null));
+  pane.hidden = false;
+}
+
+function closeDetails() {
+  $('[data-details]').hidden = true;
+  delete $('[data-details]').dataset.id;
+}
+
+const STAGES = { signature: 'Checking its signature…', download: 'Downloading', checking: 'Checking the download…', installing: 'Installing…', done: 'Done' };
+
+async function install(app) {
+  state.busy.add(app.id);
+  render();
+  let polling = true;
+  const poll = async () => {
+    while (polling) {
+      try {
+        const p = await api(`/api/progress?id=${encodeURIComponent(app.id)}`);
+        for (const el of $$(`[data-progress="${CSS.escape(app.id)}"]`)) {
+          const pct = p.total ? Math.min(100, Math.round((p.done / p.total) * 100)) : null;
+          $('.progress-bar', el).style.width = p.stage === 'download' ? `${pct ?? 30}%` : p.stage === 'done' || p.stage === 'installing' || p.stage === 'checking' ? '100%' : '5%';
+          $('.progress-bar', el).classList.toggle('pulse', p.stage === 'download' && pct === null);
+          $('span', el).textContent = p.stage === 'download' ? `Downloading ${pct !== null ? pct + '%' : size(p.done)}` : STAGES[p.stage] || 'Starting…';
+        }
+      } catch { /* the next poll */ }
+      await new Promise((r) => setTimeout(r, 400));
+    }
+  };
+  poll();
+  try {
+    const r = await api('/api/install', { id: app.id });
+    toast(r.self ? `${r.name} ${r.version} is installed: close xe-market and open it again to use it.` : `${r.name} ${r.version} is installed.`);
+  } catch (e) {
+    toast(`${app.name}: ${e.message}`, true);
+  } finally {
+    polling = false;
+    state.busy.delete(app.id);
+    delete state.updates[app.id];
+    await load();
+  }
+}
+
+async function uninstall(app) {
+  const purge = confirm(`Remove ${app.name}?\n\nOK removes the app. You'll be asked next whether to keep its data.`)
+    ? confirm(`Also delete ${app.name}'s own data (its settings and anything it saved in its data folder)?\n\nOK = delete it too, Cancel = keep it.`)
+    : null;
+  if (purge === null) return;
+  state.busy.add(app.id);
+  render();
+  try {
+    await api('/api/uninstall', { id: app.id, purge });
+    toast(`${app.name} is uninstalled${purge ? ', with its data' : ''}.`);
+  } catch (e) { toast(e.message, true); }
+  finally { state.busy.delete(app.id); await load(); }
+}
+
+async function open(app) {
+  try {
+    await api('/api/open', { id: app.id });
+    toast(`Opening ${app.name}…`);
+  } catch (e) { toast(e.message, true); }
+}
+
+async function trust(app) {
+  if (!confirm(`${app.name}'s listing names a different publisher key than the one you installed it with.\n\nThat happens when a publisher replaces their key, but also when someone else pretends to be them. Only trust it if the publisher said they changed it.\n\nNew key: ${app.key}`)) return;
+  try {
+    await api('/api/trust', { id: app.id });
+    toast('The new key is trusted.');
+    await load();
+  } catch (e) { toast(e.message, true); }
+}
+
+async function checkUpdates(quiet = false) {
+  const b = $('[data-check-updates]');
+  b.disabled = true;
+  try {
+    const r = await api('/api/updates', {});
+    state.updates = r.updates || {};
+    render();
+    const n = state.data.apps.filter(hasUpdate).length;
+    if (!quiet) toast(n ? `${n} update${n > 1 ? 's' : ''} out.` : 'Everything is up to date.');
+  } catch (e) { if (!quiet) toast(e.message, true); }
+  finally { b.disabled = false; }
+}
+
+async function load(fresh = false) {
+  try {
+    state.data = await api(`/api/apps${fresh ? '?fresh=1' : ''}`);
+    render();
+  } catch (e) { toast(e.message, true); }
+}
+
+$$('[data-tab]').forEach((b) => b.addEventListener('click', () => { state.tab = b.dataset.tab; render(); }));
+$('[data-search]').addEventListener('input', (e) => { state.query = e.target.value.trim(); render(); });
+$('[data-refresh]').addEventListener('click', async (e) => {
+  e.target.disabled = true;
+  await load(true);
+  await checkUpdates(true);
+  e.target.disabled = false;
+});
+$('[data-check-updates]').addEventListener('click', () => checkUpdates());
+$('[data-add-source]').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const input = e.target.elements.url;
+  try {
+    const r = await api('/api/sources/add', { url: input.value });
+    input.value = '';
+    toast(`Added ${r.source.name}.`);
+    await load();
+  } catch (err) { toast(err.message, true); }
+});
+$('[data-reset-sources]').addEventListener('click', () => sourceAction('reset', {}));
+$('[data-details]').addEventListener('click', (e) => { if (e.target === e.currentTarget) closeDetails(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeDetails(); });
+
+await load();
+checkUpdates(true);

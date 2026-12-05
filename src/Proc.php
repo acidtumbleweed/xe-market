@@ -1,0 +1,91 @@
+<?php
+
+namespace XeMarket;
+
+/** Runs app files: always an argv list, never a shell, with the user's own environment (not the launcher's). */
+final class Proc
+{
+    /** Tests replace this: fn(array $argv): array ['code', 'out']. */
+    public static ?\Closure $runner = null;
+
+    /** The environment for another app: the launcher's PHPXE_* and our bundled PHP's settings left out. */
+    public static function Env(): array
+    {
+        $env = [];
+        foreach (getenv() as $k => $v)
+            if (!str_starts_with((string)$k, 'PHPXE_'))
+                $env[$k] = $v;
+        $rt = dirname(PHP_BINARY, 2);
+        if (is_file("$rt/runtime.json"))
+        {
+            if (($env['PHP_INI_SCAN_DIR'] ?? null) === '')
+                unset($env['PHP_INI_SCAN_DIR']);
+            if (isset($env['LD_LIBRARY_PATH']))
+            {
+                $libs = array_filter(explode(':', $env['LD_LIBRARY_PATH']), fn($d) => $d !== '' && !str_starts_with($d, "$rt/"));
+                if ($libs)
+                    $env['LD_LIBRARY_PATH'] = implode(':', $libs);
+                else
+                    unset($env['LD_LIBRARY_PATH']);
+            }
+        }
+        return $env;
+    }
+
+    /** Runs $argv to the end (at most $timeout seconds). ['code', 'out'] (stdout and stderr together). */
+    public static function Run(array $argv, int $timeout = 300): array
+    {
+        if (self::$runner)
+            return (self::$runner)($argv);
+        $p = proc_open($argv, [0 => ['file', '/dev/null', 'r'], 1 => ['pipe', 'w'], 2 => ['redirect', 1]], $pipes, null, self::Env());
+        if (!is_resource($p))
+            return ['code' => 127, 'out' => 'It couldn\'t be started.'];
+        stream_set_blocking($pipes[1], false);
+        $out = '';
+        $until = time() + $timeout;
+        while (true)
+        {
+            $read = [$pipes[1]];
+            $w = $e = null;
+            if (@stream_select($read, $w, $e, 1) > 0)
+            {
+                $chunk = fread($pipes[1], 65536);
+                if ($chunk === '' && feof($pipes[1]))
+                    break;
+                $out .= (string)$chunk;
+            }
+            elseif (!proc_get_status($p)['running'])
+            {
+                $out .= (string)stream_get_contents($pipes[1]);
+                break;
+            }
+            if (time() > $until)
+            {
+                proc_terminate($p);
+                $out .= "\n(stopped: it took too long)";
+                break;
+            }
+        }
+        fclose($pipes[1]);
+        $status = proc_get_status($p);
+        $code = proc_close($p);
+        if ($code === -1 && !$status['running'])
+            $code = $status['exitcode'];
+        return ['code' => $code, 'out' => trim(substr($out, -20000))];
+    }
+
+    /** Starts an app on its own (it outlives xe-market). */
+    public static function Start(string $file): bool
+    {
+        if (self::$runner)
+            return (self::$runner)(['start', $file])['code'] === 0;
+        $null = ['file', '/dev/null', 'r+'];
+        $argv = is_executable('/usr/bin/setsid') || is_executable('/bin/setsid') ? ['setsid', '-f', $file] : [$file];
+        $p = @proc_open($argv, [0 => $null, 1 => ['file', '/dev/null', 'w'], 2 => ['file', '/dev/null', 'w']], $pipes, null, self::Env());
+        if (!is_resource($p))
+            return false;
+        if ($argv[0] === 'setsid')
+            proc_close($p);
+        return true;
+    }
+}

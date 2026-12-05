@@ -1,0 +1,227 @@
+{
+    "_readme": [
+        "This file locks the dependencies of your project to a known state",
+        "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
+        "This file is @generated automatically"
+    ],
+    "content-hash": "e118dccbe3bf2b377571de7961ea3393",
+    "packages": [
+        {
+            "name": "acidtumbleweed/phpxe",
+            "version": "dev-main",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/acidtumbleweed/phpxe.git",
+                "reference": "f0c8c6fb303c5e1621cba0bc55cdfc8239b8d72e"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/acidtumbleweed/phpxe/zipball/f0c8c6fb303c5e1621cba0bc55cdfc8239b8d72e",
+                "reference": "f0c8c6fb303c5e1621cba0bc55cdfc8239b8d72e",
+                "shasum": ""
+            },
+            "require": {
+                "php": ">=8.2"
+            },
+            "replace": {
+                "acidtumbleweed/phpxe-assembly": "self.version",
+                "acidtumbleweed/phpxe-compiler": "self.version",
+                "acidtumbleweed/phpxe-parser": "self.version"
+            },
+            "require-dev": {
+                "acidtumbleweed/phpxe-bulma": "dev-main",
+                "phpunit/phpunit": "^11.0"
+            },
+            "default-branch": true,
+            "bin": [
+                "packages/compiler/bin/phpxe"
+            ],
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Acidtumbleweed\\Phpxe\\Assembly\\": "packages/assembly/src/",
+                    "Acidtumbleweed\\Phpxe\\Parser\\": "packages/parser/src/",
+                    "Acidtumbleweed\\Phpxe\\Compiler\\": "packages/compiler/src/"
+                }
+            },
+            "autoload-dev": {
+                "psr-4": {
+                    "Acidtumbleweed\\Phpxe\\Tests\\": "tests/"
+                }
+            },
+            "scripts": {
+                "test": [
+                    "phpunit"
+                ]
+            },
+            "license": [
+                "MIT"
+            ],
+            "authors": [
+                {
+                    "name": "acidtumbleweed",
+                    "email": "54566296+acidtumbleweed@users.noreply.github.com"
+                }
+            ],
+            "description": "phpxe (PHP Executable): HTML components compiled ahead of time. Contains the assembly (runtime), parser and compiler libraries. Plugins live in their own packages, like acidtumbleweed/phpxe-bulma.",
+            "support": {
+                "source": "https://github.com/acidtumbleweed/phpxe/tree/main",
+                "issues": "https://github.com/acidtumbleweed/phpxe/issues"
+            },
+            "time": "2026-12-04T09:21:27+00:00"
+        },
+        {
+            "name": "acidtumbleweed/phpxe-desktop",
+            "version": "dev-main",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/acidtumbleweed/phpxe-desktop.git",
+                "reference": "1e93ed59176fe4b4e35b2d8f4fd6682349c0d1d8"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/acidtumbleweed/phpxe-desktop/zipball/1e93ed59176fe4b4e35b2d8f4fd6682349c0d1d8",
+                "reference": "1e93ed59176fe4b4e35b2d8f4fd6682349c0d1d8",
+                "shasum": ""
+            },
+            "require": {
+                "php": ">=8.2"
+            },
+            "default-branch": true,
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Phpxe\\Desktop\\": "php/src/"
+                }
+            },
+            "archive": {
+                "exclude": [
+                    "/launcher",
+                    "/examples",
+                    "/docs",
+                    "/.github",
+                    "/guide"
+                ]
+            },
+            "license": [
+                "MIT"
+            ],
+            "description": "PHP side of phpxe-desktop: talk to the app's windows and the OS (dialogs, notifications, clipboard, windows) from a phpxe app running as a desktop app.",
+            "support": {
+                "source": "https://github.com/acidtumbleweed/phpxe-desktop/tree/main",
+                "issues": "https://github.com/acidtumbleweed/phpxe-desktop/issues"
+            },
+            "time": "2026-12-05T16:16:57+00:00"
+        },
+        {
+            "name": "paragonie/sodium_compat",
+            "version": "v2.6.1",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/paragonie/sodium_compat.git",
+                "reference": "ad6a71286e641f051f835fa187caee2b8d6ceca3"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/paragonie/sodium_compat/zipball/ad6a71286e641f051f835fa187caee2b8d6ceca3",
+                "reference": "ad6a71286e641f051f835fa187caee2b8d6ceca3",
+                "shasum": ""
+            },
+            "require": {
+                "php": "^8.1",
+                "php-64bit": "*"
+            },
+            "require-dev": {
+                "infection/infection": "^0",
+                "nikic/php-fuzzer": "^0",
+                "phpunit/phpunit": "^7|^8|^9|^10|^11",
+                "vimeo/psalm": "^4|^5|^6"
+            },
+            "suggest": {
+                "ext-sodium": "Better performance, password hashing (Argon2i), secure memory management (memzero), and better security."
+            },
+            "type": "library",
+            "extra": {
+                "branch-alias": {
+                    "dev-master": "2.0.x-dev"
+                }
+            },
+            "autoload": {
+                "files": [
+                    "autoload.php"
+                ],
+                "psr-4": {
+                    "ParagonIE\\Sodium\\": "namespaced/"
+                }
+            },
+            "notification-url": "https://packagist.org/downloads/",
+            "license": [
+                "ISC"
+            ],
+            "authors": [
+                {
+                    "name": "Paragon Initiative Enterprises",
+                    "email": "security@paragonie.com"
+                },
+                {
+                    "name": "Frank Denis",
+                    "email": "jedisct1@pureftpd.org"
+                }
+            ],
+            "description": "Pure PHP implementation of libsodium; uses the PHP extension if it exists",
+            "keywords": [
+                "Authentication",
+                "BLAKE2b",
+                "ChaCha20",
+                "ChaCha20-Poly1305",
+                "Chapoly",
+                "Curve25519",
+                "Ed25519",
+                "EdDSA",
+                "Edwards-curve Digital Signature Algorithm",
+                "Elliptic Curve Diffie-Hellman",
+                "Poly1305",
+                "Pure-PHP cryptography",
+                "RFC 7748",
+                "RFC 8032",
+                "Salpoly",
+                "Salsa20",
+                "X25519",
+                "XChaCha20-Poly1305",
+                "XSalsa20-Poly1305",
+                "Xchacha20",
+                "Xsalsa20",
+                "aead",
+                "cryptography",
+                "ecdh",
+                "elliptic curve",
+                "elliptic curve cryptography",
+                "encryption",
+                "libsodium",
+                "php",
+                "public-key cryptography",
+                "secret-key cryptography",
+                "side-channel resistant"
+            ],
+            "support": {
+                "issues": "https://github.com/paragonie/sodium_compat/issues",
+                "source": "https://github.com/paragonie/sodium_compat/tree/v2.6.1"
+            },
+            "time": "2026-12-04T15:27:20+00:00"
+        }
+    ],
+    "packages-dev": [],
+    "aliases": [],
+    "minimum-stability": "dev",
+    "stability-flags": {
+        "acidtumbleweed/phpxe": 20,
+        "acidtumbleweed/phpxe-desktop": 20
+    },
+    "prefer-stable": true,
+    "prefer-lowest": false,
+    "platform": {
+        "php": ">=8.2"
+    },
+    "platform-dev": {},
+    "plugin-api-version": "2.6.0"
+}

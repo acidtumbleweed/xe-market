@@ -1,0 +1,78 @@
+<?php
+
+namespace XeMarket;
+
+/**
+ * The phpxe-desktop apps on this computer, read from what `<app> --install` records: installed.json in
+ * ~/.local/share/phpxe-desktop/apps/<id>/ (just you) or /opt/phpxe-desktop/<id>/ (everyone), with its .desktop entry
+ * for the name and description and its icon. Whatever installed them (xe-market or by hand), they show up here.
+ */
+final class Installed
+{
+    public function __construct(private ?string $userDir = null, private ?string $systemDir = null)
+    {
+        $this->userDir ??= self::UserDir();
+        $this->systemDir ??= '/opt/phpxe-desktop';
+    }
+
+    public static function UserDir(): string
+    {
+        $data = getenv('XDG_DATA_HOME') ?: rtrim((string)getenv('HOME'), '/') . '/.local/share';
+        return $data . '/phpxe-desktop/apps';
+    }
+
+    /** id => ['id', 'version', 'file', 'system', 'name', 'description', 'icon' (a file or ''), 'files'] */
+    public function All(): array
+    {
+        $out = [];
+        foreach ([[$this->userDir, false], [$this->systemDir, true]] as [$dir, $system])
+            foreach (glob($dir . '/*/installed.json') ?: [] as $json)
+            {
+                $app = self::Read($json, $system);
+                if ($app !== null)
+                    $out[$app['id']] ??= $app; // yours before everyone's, as phpxe-desktop does
+            }
+        uasort($out, fn($a, $b) => strcasecmp($a['name'], $b['name']));
+        return $out;
+    }
+
+    public function Find(string $id): ?array
+    {
+        return $this->All()[$id] ?? null;
+    }
+
+    private static function Read(string $json, bool $system): ?array
+    {
+        $r = json_decode((string)@file_get_contents($json), true);
+        if (!is_array($r) || !is_string($r['id'] ?? null) || !is_string($r['file'] ?? null))
+            return null;
+        $files = array_values(array_filter(is_array($r['files'] ?? null) ? $r['files'] : [], 'is_string'));
+        $name = $r['id'];
+        $description = '';
+        $icon = '';
+        foreach ($files as $f)
+        {
+            if (str_ends_with($f, '.desktop') && is_file($f))
+            {
+                $entry = (string)@file_get_contents($f);
+                if (preg_match('~^Name=(.+)$~m', $entry, $m))
+                    $name = trim($m[1]);
+                if (preg_match('~^Comment=(.+)$~m', $entry, $m))
+                    $description = trim($m[1]);
+            }
+            elseif (str_ends_with($f, '.png') && str_contains($f, '/icons/') && is_file($f))
+                $icon = $f;
+        }
+        return [
+            'id' => $r['id'],
+            'version' => (string)($r['version'] ?? ''),
+            'file' => $r['file'],
+            'system' => (bool)($r['system'] ?? $system),
+            'name' => $name,
+            'description' => $description,
+            'icon' => $icon,
+            'files' => $files,
+            'present' => is_file($r['file']),
+        ];
+    }
+}

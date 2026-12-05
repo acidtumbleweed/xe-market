@@ -1,0 +1,25 @@
+{
+    "name": "acidtumbleweed/xe-market",
+    "description": "xe-market: find, install, update and remove phpxe-desktop apps. A phpxe-desktop app.",
+    "type": "project",
+    "license": "MIT",
+    "require": {
+        "php": ">=8.2",
+        "acidtumbleweed/phpxe": "dev-main",
+        "acidtumbleweed/phpxe-desktop": "dev-main",
+        "paragonie/sodium_compat": "^2.1"
+    },
+    "repositories": [
+        { "type": "vcs", "url": "https://github.com/acidtumbleweed/phpxe" },
+        { "type": "vcs", "url": "https://github.com/acidtumbleweed/phpxe-desktop" }
+    ],
+    "autoload": {
+        "psr-4": { "XeMarket\\": "src/" }
+    },
+    "scripts": {
+        "build": "phpxe build pages build --config=phpxe.json --format=php",
+        "test": "php tests/run.php"
+    },
+    "minimum-stability": "dev",
+    "prefer-stable": true
+}

@@ -1,0 +1,325 @@
+<?php
+
+namespace XeMarket;
+
+/**
+ * What xe-market does with apps. Every install is checked before anything of it runs:
+ *
+ *   1. the listing names the publisher's Ed25519 key, and that key is the one pinned for this app id the first time
+ *      it was installed (a different key is refused until you trust it: Trust());
+ *   2. the .sig is downloaded and must carry that key; the file is downloaded and its sha256 must match the signature
+ *      (and the listing's sha256, when it gives one), and the signature must verify;
+ *   3. the file must be a phpxe-desktop app whose phpxe-desktop.json has the listed id, and not be older than what's
+ *      installed;
+ *   4. only then `<file> --install` (phpxe-desktop's own install: the command, the menu entry, the icon).
+ *
+ * Uninstall = `<installed file> --uninstall` (--purge also removes the app's data). Settings: `keys` (id => pinned
+ * key), `from` (id => where it came from). Progress of a running install is in <cache>/progress/<id>.json.
+ */
+final class Apps
+{
+    public function __construct(
+        private Market $market,
+        private Installed $installed,
+        private Settings $settings,
+        private string $cacheDir,
+        private string $selfId = 'com.acidtumbleweed.xemarket',
+    ) {
+    }
+
+    /** Every listed app with what's on this computer, plus installed apps no source lists. */
+    public function View(bool $fresh = false): array
+    {
+        $sources = $this->market->ReadAll($fresh);
+        $listed = $this->market->Apps(false, $sources);
+        $here = $this->installed->All();
+        $arch = Market::Arch();
+        $apps = [];
+        foreach ($listed as $id => $a)
+            $apps[] = $this->Describe($a, $here[$id] ?? null, $arch);
+        foreach ($here as $id => $i)
+            if (!isset($listed[$id]))
+                $apps[] = $this->Describe(null, $i, $arch);
+        return [
+            'arch' => $arch,
+            'apps' => $apps,
+            'sources' => array_map(fn($s) => array_diff_key($s, ['apps' => 1]) + ['count' => count($s['apps'])], $sources),
+            'defaultSources' => $this->market->Sources() === Market::DEFAULT_SOURCES,
+        ];
+    }
+
+    private function Describe(?array $a, ?array $i, string $arch): array
+    {
+        $id = $a['id'] ?? $i['id'];
+        $pinned = (string)$this->settings->GetIn('keys', $id, '');
+        $state = 'available';
+        $why = '';
+        if ($a !== null)
+        {
+            if ($a['key'] === '')
+                [$state, $why] = ['unsigned', 'Its publisher hasn\'t signed it, so xe-market won\'t install it.'];
+            elseif (!isset($a['downloads'][$arch]))
+                [$state, $why] = ['unavailable', "There's no build for this computer ($arch)."];
+            elseif ($pinned !== '' && $pinned !== $a['key'])
+                [$state, $why] = ['key_changed', 'Its publisher\'s key isn\'t the one it was installed with. Only trust the new one if the publisher said they changed it.'];
+        }
+        return [
+            'id' => $id,
+            'name' => $a['name'] ?? $i['name'],
+            'summary' => $a['summary'] ?? '',
+            'description' => $a['description'] ?? ($i['description'] ?? ''),
+            'publisher' => $a['publisher'] ?? '',
+            'homepage' => $a['homepage'] ?? '',
+            'repository' => $a['repository'] ?? '',
+            'license' => $a['license'] ?? '',
+            'categories' => $a['categories'] ?? [],
+            'version' => $a['version'] ?? '',
+            'size' => $a['downloads'][$arch]['size'] ?? 0,
+            'key' => $a['key'] ?? '',
+            'pinned' => $pinned,
+            'source' => $a['source'] ?? '',
+            'listed' => $a !== null,
+            'state' => $state,
+            'why' => $why,
+            'icon' => $i !== null && $i['icon'] !== '' || ($a['icon'] ?? '') !== '',
+            'self' => $id === $this->selfId,
+            'installed' => $i === null ? null : [
+                'version' => $i['version'],
+                'system' => $i['system'],
+                'file' => $i['file'],
+                'present' => $i['present'],
+                'fromMarket' => $this->settings->GetIn('from', $id) !== null,
+            ],
+            'update' => $a !== null && $i !== null && $a['version'] !== '' && $i['version'] !== ''
+                && version_compare($a['version'], $i['version'], '>'),
+        ];
+    }
+
+    /**
+     * Installs (or updates) a listed app. Returns ['name', 'version', 'file', 'out']. Throws with the reason; nothing
+     * of the app runs unless every check passed.
+     */
+    public function Install(string $id, bool $allowOlder = false): array
+    {
+        $a = $this->market->Apps()[$id] ?? null;
+        if ($a === null)
+            throw new \RuntimeException('No source lists that app.');
+        $arch = Market::Arch();
+        $d = $a['downloads'][$arch] ?? null;
+        if ($a['key'] === '')
+            throw new \RuntimeException("{$a['name']} isn't signed by its publisher, so it can't be installed from here.");
+        if ($d === null)
+            throw new \RuntimeException("{$a['name']} has no build for this computer ($arch).");
+        $pinned = (string)$this->settings->GetIn('keys', $id, '');
+        if ($pinned !== '' && $pinned !== $a['key'])
+            throw new \RuntimeException("{$a['name']}'s publisher key has changed since you installed it. Trust the new key first, if you're sure.");
+
+        $dir = $this->cacheDir . '/downloads';
+        @mkdir($dir, 0700, true);
+        $file = $dir . '/' . preg_replace('~[^A-Za-z0-9._\-]~', '_', $id);
+        try
+        {
+            $this->Progress($id, 'signature');
+            $sigText = Http::Get($d['sig'], Signature::MAX_BYTES);
+            if ($sigText === null)
+                throw new \RuntimeException('Its signature couldn\'t be downloaded (' . Http::Host($d['sig']) . ').');
+            $sig = Signature::Parse($sigText);
+            if (!hash_equals($a['key'], $sig['key']))
+                throw new \RuntimeException('It\'s signed with a different key than the one its listing names.');
+            if ($d['sha256'] !== '' && !hash_equals($d['sha256'], $sig['sha256']))
+                throw new \RuntimeException('The listing and the signature disagree about the file: the listing may be out of date.');
+
+            $this->Progress($id, 'download', 0, $d['size']);
+            Http::Download($d['url'], $file, fn($done, $total) => $this->Progress($id, 'download', $done, $total));
+
+            $this->Progress($id, 'checking');
+            Signature::Check($sigText, $a['key'], hash_file('sha256', $file));
+            $m = Payload::Manifest($file);
+            if ($m['id'] !== $id)
+                throw new \RuntimeException("The download is a different app ({$m['id']}), not $id.");
+            $here = $this->installed->Find($id);
+            if ($here !== null && $here['system'])
+                throw new \RuntimeException("{$a['name']} is installed for everyone: update it as an administrator (sudo <file> --install --system).");
+            if ($here !== null && !$allowOlder && $here['version'] !== '' && version_compare($m['version'], $here['version'], '<'))
+                throw new \RuntimeException("The download ({$m['version']}) is older than what's installed ({$here['version']}).");
+
+            chmod($file, 0755);
+            $this->Progress($id, 'installing');
+            $r = Proc::Run([$file, '--install']);
+            if ($r['code'] !== 0)
+                throw new \RuntimeException('Its install didn\'t finish: ' . ($r['out'] ?: "exit code {$r['code']}"));
+            $now = $this->installed->Find($id);
+            if ($now === null)
+                throw new \RuntimeException('It said it installed, but it isn\'t in the installed apps.');
+
+            $this->settings->SetIn('keys', $id, $a['key']);
+            $this->settings->SetIn('from', $id, ['source' => $a['sourceUrl'], 'sha256' => $sig['sha256'], 'version' => $m['version'], 'at' => gmdate('Y-m-d H:i:s')]);
+            $this->Progress($id, 'done');
+            return ['name' => (string)($m['name'] ?? $a['name']), 'version' => $m['version'], 'file' => $now['file'], 'out' => $r['out'], 'self' => $id === $this->selfId];
+        }
+        catch (\Throwable $e)
+        {
+            $this->Progress($id, 'failed', 0, 0, $e->getMessage());
+            throw $e;
+        }
+        finally
+        {
+            @unlink($file);
+            @unlink($file . '.part');
+        }
+    }
+
+    /** Takes an installed app away (its data too with $purge). Returns what it said. */
+    public function Uninstall(string $id, bool $purge = false): string
+    {
+        $i = $this->installed->Find($id);
+        if ($i === null)
+            throw new \RuntimeException('That app isn\'t installed.');
+        if ($i['system'])
+            throw new \RuntimeException("It's installed for everyone: remove it as an administrator: sudo {$i['file']} --uninstall");
+        if ($i['present'])
+        {
+            $r = Proc::Run(array_merge([$i['file'], '--uninstall'], $purge ? ['--purge'] : []));
+            if ($r['code'] !== 0)
+                throw new \RuntimeException('It didn\'t uninstall: ' . ($r['out'] ?: "exit code {$r['code']}"));
+            $out = $r['out'];
+        }
+        else
+        {
+            // Its file is gone, so it can't uninstall itself: remove what its install recorded.
+            foreach ($i['files'] as $f)
+                if (is_file($f) || is_link($f))
+                    @unlink($f);
+            $base = dirname($i['file']);
+            foreach (glob($base . '/{,.}*', GLOB_BRACE) ?: [] as $f)
+                if (is_file($f))
+                    @unlink($f);
+            @rmdir($base);
+            $out = 'Its file was missing, so xe-market removed what its install had added.';
+        }
+        $this->settings->SetIn('from', $id, null);
+        return $out;
+    }
+
+    public function Open(string $id): void
+    {
+        $i = $this->installed->Find($id);
+        if ($i === null || !$i['present'])
+            throw new \RuntimeException('That app isn\'t installed.');
+        if (!Proc::Start($i['file']))
+            throw new \RuntimeException('It couldn\'t be started.');
+    }
+
+    /** Trusts the key the listing names now (after a publisher changed theirs). */
+    public function Trust(string $id): void
+    {
+        $a = $this->market->Apps()[$id] ?? null;
+        if ($a === null || $a['key'] === '')
+            throw new \RuntimeException('No source lists a key for that app.');
+        $this->settings->SetIn('keys', $id, $a['key']);
+    }
+
+    /**
+     * For installed, listed apps without a version in their listing: asks each one's signature (small) whether the
+     * file it signs is the one installed. id => true (a new one is out) | false.
+     */
+    public function CheckUpdates(): array
+    {
+        $out = [];
+        $listed = $this->market->Apps();
+        $arch = Market::Arch();
+        foreach ($this->installed->All() as $id => $i)
+        {
+            $a = $listed[$id] ?? null;
+            $d = $a['downloads'][$arch] ?? null;
+            if ($a === null || $d === null || $a['key'] === '' || !$i['present'])
+                continue;
+            if ($a['version'] !== '' && $i['version'] !== '')
+            {
+                $out[$id] = version_compare($a['version'], $i['version'], '>');
+                continue;
+            }
+            $sigText = Http::Get($d['sig'], Signature::MAX_BYTES);
+            try
+            {
+                $sig = $sigText === null ? null : Signature::Parse($sigText);
+            }
+            catch (\RuntimeException)
+            {
+                $sig = null;
+            }
+            if ($sig !== null && hash_equals($a['key'], $sig['key']))
+                $out[$id] = !hash_equals($sig['sha256'], $this->FileHash($i['file']));
+        }
+        return $out;
+    }
+
+    private function FileHash(string $file): string
+    {
+        $key = $file . '|' . @filesize($file) . '|' . @filemtime($file);
+        $cache = $this->cacheDir . '/hashes.json';
+        $known = json_decode((string)@file_get_contents($cache), true) ?: [];
+        if (!isset($known[$key]))
+        {
+            $known[$key] = (string)@hash_file('sha256', $file);
+            @file_put_contents($cache, json_encode(array_slice($known, -50, null, true)));
+        }
+        return $known[$key];
+    }
+
+    public function Progress(string $id, string $stage, int $done = 0, int $total = 0, string $error = ''): void
+    {
+        @mkdir($this->cacheDir . '/progress', 0775, true);
+        @file_put_contents($this->ProgressFile($id), json_encode(['stage' => $stage, 'done' => $done, 'total' => $total, 'error' => $error, 'at' => time()]));
+    }
+
+    public function ReadProgress(string $id): ?array
+    {
+        $p = json_decode((string)@file_get_contents($this->ProgressFile($id)), true);
+        return is_array($p) ? $p : null;
+    }
+
+    private function ProgressFile(string $id): string
+    {
+        return $this->cacheDir . '/progress/' . sha1($id) . '.json';
+    }
+
+    /** An icon file to show for an app: its installed icon, else the listing's (fetched once, PNG/JPEG/WebP only). */
+    public function Icon(string $id): ?array
+    {
+        $i = $this->installed->Find($id);
+        if ($i !== null && $i['icon'] !== '')
+            return ['file' => $i['icon'], 'type' => 'image/png'];
+        $a = $this->market->Apps()[$id] ?? null;
+        if ($a === null || $a['icon'] === '')
+            return null;
+        $file = $this->cacheDir . '/icons/' . sha1($a['icon']);
+        if (!is_file($file))
+        {
+            // One that couldn't be had isn't asked for again for a while (each try can wait for a timeout).
+            if (time() - (int)@filemtime("$file.miss") < Market::FRESH)
+                return null;
+            @mkdir(dirname($file), 0775, true);
+            $body = Http::Get($a['icon'], 1_000_000, 8);
+            if ($body === null || self::ImageType($body) === null)
+            {
+                @touch("$file.miss");
+                return null;
+            }
+            @mkdir(dirname($file), 0775, true);
+            file_put_contents($file, $body);
+        }
+        $type = self::ImageType((string)file_get_contents($file, false, null, 0, 16));
+        return $type === null ? null : ['file' => $file, 'type' => $type];
+    }
+
+    public static function ImageType(string $bytes): ?string
+    {
+        return match (true) {
+            str_starts_with($bytes, "\x89PNG\r\n\x1a\n") => 'image/png',
+            str_starts_with($bytes, "\xff\xd8\xff") => 'image/jpeg',
+            str_starts_with($bytes, 'RIFF') && substr($bytes, 8, 4) === 'WEBP' => 'image/webp',
+            default => null,
+        };
+    }
+}

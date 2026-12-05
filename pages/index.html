@@ -1,0 +1,42 @@
+<layout title="xe-market" script="market">
+<div class="app" data-arch="{arch}">
+    <header class="top">
+        <h1 class="brand"><img src="/logo.png" alt="" width="28" height="28"> xe-market</h1>
+        <nav class="tabs" role="tablist">
+            <button type="button" role="tab" data-tab="discover" class="active">Discover</button>
+            <button type="button" role="tab" data-tab="installed">Installed <b data-installed-count></b></button>
+            <button type="button" role="tab" data-tab="sources">Sources</button>
+        </nav>
+        <input type="search" placeholder="Search apps" data-search aria-label="Search apps">
+        <button type="button" data-refresh title="Read the sources again">↻ Refresh</button>
+    </header>
+
+    <main class="main">
+        <section data-panel="discover">
+            <div class="chips" data-categories></div>
+            <div class="grid" data-grid="discover"><p class="muted">Reading the sources…</p></div>
+        </section>
+        <section data-panel="installed" hidden>
+            <div class="bar">
+                <p class="muted">Every phpxe-desktop app on this computer, however it was installed.</p>
+                <button type="button" data-check-updates>Check for updates</button>
+            </div>
+            <div class="grid" data-grid="installed"></div>
+        </section>
+        <section data-panel="sources" hidden>
+            <p class="muted">Apps lists anyone can host: an https:// address of a JSON list (see the README's
+                "Hosting a market"). When two list the same app, the first one wins. Only apps signed by their
+                publisher can be installed, and each app's key is remembered the first time you install it.</p>
+            <ul class="sources" data-sources></ul>
+            <form class="add-source" data-add-source>
+                <input type="url" name="url" placeholder="https://example.com/apps.json" required aria-label="Source address">
+                <button type="submit" class="primary">Add source</button>
+                <button type="button" data-reset-sources>Back to the default</button>
+            </form>
+        </section>
+    </main>
+
+    <div class="details" data-details hidden></div>
+    <div class="toast" data-toast hidden></div>
+</div>
+</layout>

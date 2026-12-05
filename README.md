@@ -1,0 +1,127 @@
+# xe-market
+
+Find, install, update and remove [phpxe-desktop](https://github.com/acidtumbleweed/phpxe-desktop) apps. xe-market is a
+phpxe-desktop app itself: one file that carries its own PHP.
+
+**Get it:** download `xe-market-linux-x86_64` (or `-aarch64`) from the
+[latest release](https://github.com/acidtumbleweed/xe-market/releases/latest), make it executable and run it:
+
+```bash
+chmod +x xe-market-linux-x86_64 && ./xe-market-linux-x86_64
+```
+
+It offers to add itself to your applications.
+
+## What it does
+
+- **Discover**: every app the sources list, with search and categories. Click one for its details.
+- **Installed**: every phpxe-desktop app on this computer, however it was installed (by xe-market, by hand with
+  `<app> --install`, or for everyone with `--system`). Open, update, uninstall (with or without its data).
+  **Check for updates** asks each app's signature whether a newer file is out.
+- **Sources**: the apps lists it reads. It starts with the default market (`market/apps.json` in this repository); add
+  anyone's list by its https:// address, order them (the first one that lists an app wins), remove them, or go back to
+  the default.
+
+## How an install is checked
+
+Nothing of an app runs until all of these pass:
+
+1. The listing names the publisher's **Ed25519 public key**. An app without one is shown as *Not signed* and can't be
+   installed.
+2. The first install of an app id **pins that key**. If a listing later names another key, xe-market refuses to install
+   or update it (*Key changed*) until you choose to trust the new key.
+3. The `.sig` beside the download must carry that key; the download's SHA-256 must be the one signed (and the
+   listing's `sha256`, when it gives one); the Ed25519 signature must verify.
+4. The file must be a phpxe-desktop app (its payload is read without running it) whose `phpxe-desktop.json` has the
+   listed id, and not older than the installed version.
+5. Then `<file> --install`: phpxe-desktop's own installer adds the command, the menu entry, the icon and file types,
+   and `--uninstall` takes exactly those away again.
+
+Signatures are made by `phpxe-desktop sign` / `build --sign` (see phpxe-desktop's README "Signing"). Apps installed for
+everyone (`/opt`) are listed, but only an administrator can change them.
+
+## Hosting a market
+
+A market is one JSON file served over https:// (a GitHub repository's raw file works):
+
+```json
+{
+    "format": "xe-market",
+    "name": "My apps",
+    "description": "What this list is.",
+    "homepage": "https://example.com",
+    "apps": [
+        {
+            "id": "com.example.notes",
+            "name": "Notes",
+            "summary": "One line for the card.",
+            "description": "A paragraph for the details.",
+            "publisher": "Example",
+            "key": "<the publisher's public key: phpxe-desktop key public>",
+            "homepage": "https://example.com/notes",
+            "repository": "https://github.com/example/notes",
+            "icon": "https://example.com/notes.png",
+            "license": "MIT",
+            "categories": ["Office"],
+            "version": "1.2.0",
+            "downloads": {
+                "x86_64": { "url": "https://github.com/example/notes/releases/latest/download/notes-linux-x86_64" },
+                "aarch64": { "url": "https://…", "sig": "https://…/notes-linux-aarch64.sig", "sha256": "…", "size": 41000000 }
+            }
+        }
+    ]
+}
+```
+
+- Required: `format`, and per app `id` (the app's `phpxe-desktop.json` id), `name`, and at least one download
+  (`x86_64` / `aarch64`) with an https `url`. Without `key` it's listed but can't be installed.
+- `sig` defaults to `<url>.sig`. `sha256`, `size` and `version` are optional: with a `releases/latest/download/…` URL
+  and no `version`, the list never needs changing for a new release (the signature says whether an installed copy is
+  current). With `version`, updates are seen without asking anything online.
+- `icon`: PNG, JPEG or WebP over https.
+- Everything is cleaned: unknown keys are ignored, text is cut to size, links must be https, an entry that doesn't
+  qualify is left out.
+
+`php bin/market.php check [file]` reads every listed app's signature and checks it against the list's key;
+`php bin/market.php keys [file]` fills in missing keys from the published signatures (do it once, after a publisher's
+first signed release, and confirm the key with them).
+
+### Adding an app to the default market
+
+Open a pull request that adds an entry to `market/apps.json`. The app must be a phpxe-desktop app, released with
+signed files, and its listing's key must be the one its releases are signed with (`php bin/market.php check` says).
+
+## Develop
+
+```bash
+composer install
+composer build                      # pages/ → build/
+composer test                       # php tests/run.php
+php -S 127.0.0.1:8170 -t public      # in a browser (no router script)
+phpxe-desktop run .                 # in a window
+```
+
+Env `XEMARKET_DATA` / `XEMARKET_CACHE` move its settings and cache when it runs in a browser (in the app they're
+phpxe-desktop's data and cache folders).
+
+| Path | What |
+| --- | --- |
+| `public/index.php` | The front controller: the page, `/api/*`, `/icon` |
+| `public/js/market.js`, `public/app.css` | The page (Discover, Installed, Sources, details, progress) |
+| `pages/`, `components/` | phpxe templates (`composer build` → `build/`) |
+| `src/Market.php` | Sources, reading and cleaning lists (`Clean()`), the bundled copy |
+| `src/Apps.php` | Install (every check above), uninstall, open, trust a new key, updates, progress, icons |
+| `src/Signature.php` | phpxe-desktop's `.sig` format, checked with sodium (sodium_compat when missing) |
+| `src/Payload.php` | Reads an app file's `phpxe-desktop.json` without running it |
+| `src/Installed.php` | The apps on this computer (phpxe-desktop's `installed.json` records) |
+| `src/Http.php`, `src/Proc.php`, `src/Settings.php` | Downloads (https only), running apps (argv, clean env), settings |
+| `market/apps.json` | The default market |
+| `bin/market.php` | Checking a market list, filling in keys |
+| `bin/release.sh`, `.github/workflows/release.yml` | Releases: one signed file per architecture on a `v*` tag |
+
+## Releases
+
+Push a tag `v<version>` (the same as `phpxe-desktop.json`'s `"version"`): GitHub Actions builds
+`xe-market-linux-x86_64` and `-aarch64` with their own PHP and attaches them to a release. The code is packed
+(`build.protect` = pack). With a repository secret `PHPXE_SIGNING_KEY` (the hex in
+`~/.config/phpxe-desktop/signing.key`, made with `phpxe-desktop key new`) each file also gets a `.sig`.

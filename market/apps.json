@@ -1,0 +1,78 @@
+{
+    "format": "xe-market",
+    "name": "xe-market",
+    "description": "The phpxe-desktop apps made alongside phpxe-desktop, each signed by its publisher.",
+    "homepage": "https://github.com/acidtumbleweed/xe-market",
+    "apps": [
+        {
+            "id": "com.acidtumbleweed.xedeveloper",
+            "name": "xe-developer",
+            "summary": "Make phpxe-desktop apps: projects, code, terminal, Git and builds.",
+            "description": "A workbench for phpxe-desktop apps: start one from a template, edit and run it, use Git and GitHub, add phpxe plugins from marketplaces, and build it as one file (protected and signed if you like) with its own PHP.",
+            "publisher": "acidtumbleweed",
+            "key": "",
+            "homepage": "https://github.com/acidtumbleweed/xe-developer",
+            "repository": "https://github.com/acidtumbleweed/xe-developer",
+            "icon": "https://raw.githubusercontent.com/acidtumbleweed/xe-developer/main/icon.png",
+            "license": "MIT",
+            "categories": [
+                "Development"
+            ],
+            "downloads": {
+                "x86_64": {
+                    "url": "https://github.com/acidtumbleweed/xe-developer/releases/latest/download/xe-developer-linux-x86_64"
+                },
+                "aarch64": {
+                    "url": "https://github.com/acidtumbleweed/xe-developer/releases/latest/download/xe-developer-linux-aarch64"
+                }
+            }
+        },
+        {
+            "id": "com.acidtumbleweed.xephoto",
+            "name": "xe-photo",
+            "summary": "See what's on your memory card and edit your photos.",
+            "description": "Plug in a camera card and see its photos by day, import them into your library, and edit them without ever changing the originals: exposure, colour, crop and more, then export.",
+            "publisher": "acidtumbleweed",
+            "key": "",
+            "homepage": "https://github.com/acidtumbleweed/xe-photo",
+            "repository": "https://github.com/acidtumbleweed/xe-photo",
+            "icon": "https://raw.githubusercontent.com/acidtumbleweed/xe-photo/main/icon.png",
+            "license": "MIT",
+            "categories": [
+                "Graphics",
+                "Photography"
+            ],
+            "downloads": {
+                "x86_64": {
+                    "url": "https://github.com/acidtumbleweed/xe-photo/releases/latest/download/xe-photo-linux-x86_64"
+                },
+                "aarch64": {
+                    "url": "https://github.com/acidtumbleweed/xe-photo/releases/latest/download/xe-photo-linux-aarch64"
+                }
+            }
+        },
+        {
+            "id": "com.acidtumbleweed.xemarket",
+            "name": "xe-market",
+            "summary": "Find, install, update and remove phpxe-desktop apps.",
+            "description": "This app. It reads apps lists from sources you choose, checks every download against its publisher's signature, and installs it with phpxe-desktop's own installer.",
+            "publisher": "acidtumbleweed",
+            "key": "",
+            "homepage": "https://github.com/acidtumbleweed/xe-market",
+            "repository": "https://github.com/acidtumbleweed/xe-market",
+            "icon": "https://raw.githubusercontent.com/acidtumbleweed/xe-market/main/icon.png",
+            "license": "MIT",
+            "categories": [
+                "System"
+            ],
+            "downloads": {
+                "x86_64": {
+                    "url": "https://github.com/acidtumbleweed/xe-market/releases/latest/download/xe-market-linux-x86_64"
+                },
+                "aarch64": {
+                    "url": "https://github.com/acidtumbleweed/xe-market/releases/latest/download/xe-market-linux-aarch64"
+                }
+            }
+        }
+    ]
+}

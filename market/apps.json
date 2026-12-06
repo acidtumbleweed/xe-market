@@ -219,6 +219,59 @@
                     "caption": "In the dark"
                 }
             ]
+        },
+        {
+            "id": "com.acidtumbleweed.xetube",
+            "name": "xe-tube",
+            "summary": "Your own on-demand TV from the channels, collections and folders you choose.",
+            "description": "Add the YouTube channels, Internet Archive collections, playlists, feeds and video folders you have the right to watch; xe-tube sorts them into categories and learns what you like. Browse rows like a streaming service, flip through a channel guide with schedules planned from your sources, or watch live streams. Shows get their own pages with every season and episode (from TVmaze, if you allow it). Starts with a lineup of official, legal channels and public-domain classics. Works with the keyboard or a remote.",
+            "publisher": "acidtumbleweed",
+            "keys": [
+                "a691a0359ebc16447cc4d515aaae7cdacd975dac9879ca2dcb6aca55b680cb65",
+                "262f6be98880bbfe4cb7989ef591baaf91a5d389d44825935d228fd8b6aaec9b"
+            ],
+            "homepage": "https://github.com/acidtumbleweed/xe-tube",
+            "repository": "https://github.com/acidtumbleweed/xe-tube",
+            "icon": "https://raw.githubusercontent.com/acidtumbleweed/xe-tube/main/icon.png",
+            "license": "MIT",
+            "categories": [
+                "AudioVideo",
+                "Video"
+            ],
+            "downloads": {
+                "x86_64": {
+                    "url": "https://github.com/acidtumbleweed/xe-tube/releases/latest/download/xe-tube-linux-x86_64"
+                },
+                "aarch64": {
+                    "url": "https://github.com/acidtumbleweed/xe-tube/releases/latest/download/xe-tube-linux-aarch64"
+                }
+            },
+            "screenshots": [
+                {
+                    "url": "https://raw.githubusercontent.com/acidtumbleweed/xe-tube/main/docs/screenshots/home.jpg",
+                    "caption": "Home: what's on now, and rows that learn what you like"
+                },
+                {
+                    "url": "https://raw.githubusercontent.com/acidtumbleweed/xe-tube/main/docs/screenshots/guide.jpg",
+                    "caption": "The guide: a channel for every source, planned like TV"
+                },
+                {
+                    "url": "https://raw.githubusercontent.com/acidtumbleweed/xe-tube/main/docs/screenshots/show.jpg",
+                    "caption": "A show's page: every season and episode, and which you can play"
+                },
+                {
+                    "url": "https://raw.githubusercontent.com/acidtumbleweed/xe-tube/main/docs/screenshots/watch.jpg",
+                    "caption": "Watching an episode, with the next ones beside it"
+                },
+                {
+                    "url": "https://raw.githubusercontent.com/acidtumbleweed/xe-tube/main/docs/screenshots/browse.jpg",
+                    "caption": "Browse by category"
+                },
+                {
+                    "url": "https://raw.githubusercontent.com/acidtumbleweed/xe-tube/main/docs/screenshots/sources.jpg",
+                    "caption": "Your sources: channels, collections, playlists, feeds, folders"
+                }
+            ]
         }
     ]
 }

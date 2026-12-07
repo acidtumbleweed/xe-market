@@ -133,6 +133,43 @@
             ]
         },
         {
+            "id": "com.acidtumbleweed.xecontrol",
+            "name": "xe-control",
+            "summary": "phpxe-desktop's control panel: updates, settings for app windows, PHP.",
+            "description": "Comes with phpxe-desktop. Update phpxe-desktop, fix app windows that go black or freeze with some graphics drivers (DMA-BUF, compositing, hardware video, display backend, your own variables), see each PHP apps use with its php -i, and run the check-up.",
+            "publisher": "acidtumbleweed",
+            "keys": [
+                "a691a0359ebc16447cc4d515aaae7cdacd975dac9879ca2dcb6aca55b680cb65",
+                "262f6be98880bbfe4cb7989ef591baaf91a5d389d44825935d228fd8b6aaec9b"
+            ],
+            "homepage": "https://github.com/acidtumbleweed/xe-control",
+            "repository": "https://github.com/acidtumbleweed/xe-control",
+            "icon": "https://raw.githubusercontent.com/acidtumbleweed/xe-control/main/icon.png",
+            "license": "MIT",
+            "categories": [
+                "System",
+                "Settings"
+            ],
+            "downloads": {
+                "x86_64": {
+                    "url": "https://github.com/acidtumbleweed/xe-control/releases/latest/download/xe-control-linux-x86_64"
+                },
+                "aarch64": {
+                    "url": "https://github.com/acidtumbleweed/xe-control/releases/latest/download/xe-control-linux-aarch64"
+                }
+            },
+            "screenshots": [
+                {
+                    "url": "https://raw.githubusercontent.com/acidtumbleweed/xe-control/main/docs/screenshots/app-windows.png",
+                    "caption": "Settings for app windows"
+                },
+                {
+                    "url": "https://raw.githubusercontent.com/acidtumbleweed/xe-control/main/docs/screenshots/php.png",
+                    "caption": "The PHPs apps use, with PHP info"
+                }
+            ]
+        },
+        {
             "id": "com.acidtumbleweed.xedeploy",
             "name": "xe-deploy",
             "summary": "Follow your projects and release them without typing git commands.",

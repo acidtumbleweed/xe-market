@@ -11,6 +11,7 @@ use XeMarket\Http;
 use XeMarket\Installed;
 use XeMarket\Market;
 use XeMarket\Payload;
+use XeMarket\Proc;
 use XeMarket\Settings;
 use XeMarket\Signature;
 
@@ -275,6 +276,29 @@ test('Install: checks the signature and the app, installs, pins the key; uninsta
 
     ok(str_contains($apps->Uninstall('com.example.fake', true), 'uninstalled --purge'), 'ran --uninstall --purge');
     same(null, (new Installed())->Find('com.example.fake'));
+    Http::$transport = null;
+});
+
+test('Apps that come with phpxe-desktop (xe-market, xe-control): updated here, never uninstalled from here', function () use ($tmp) {
+    $kp = keypair();
+    $arch = Market::Arch();
+    $id = 'com.acidtumbleweed.xecontrol';
+    fake_app("$tmp/c1", $id, '0.1.0', 'xe-control');
+    $files = ['https://m.example/c' => "$tmp/c1", 'https://m.example/c.sig' => sign_text("$tmp/c1", $kp)];
+    market_with(['id' => $id, 'name' => 'xe-control', 'keys' => [$kp[1]], 'downloads' => [$arch => ['url' => 'https://m.example/c']]], $files);
+    [$apps] = apps_for("$tmp/sys1");
+    $apps->Install($id);
+    $v = $apps->View()['apps'][0];
+    ok($v['builtin'], 'marked as coming with phpxe-desktop');
+    fake_app("$tmp/c2", $id, '0.2.0', 'xe-control');
+    $files['https://m.example/c'] = "$tmp/c2";
+    $files['https://m.example/c.sig'] = sign_text("$tmp/c2", $kp);
+    same('0.2.0', $apps->Install($id)['version'], 'updates still go in');
+    throws(fn() => $apps->Uninstall($id), 'comes with phpxe-desktop');
+    ok((new Installed())->Find($id) !== null, 'still installed');
+    ok(in_array('com.acidtumbleweed.xemarket', Apps::SYSTEM, true));
+    // Tidy up as phpxe-desktop would (the test's own temp HOME).
+    Proc::Run([(new Installed())->Find($id)['file'], '--uninstall']);
     Http::$transport = null;
 });
 

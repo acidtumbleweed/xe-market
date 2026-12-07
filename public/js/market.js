@@ -57,6 +57,7 @@ function status(app) {
   if (app.installed?.system) return h('span', { class: 'tag' }, 'For everyone');
   if (app.held) return h('span', { class: 'tag', title: 'You went back to this version: no updates are offered until you let it update.' }, `Kept at ${app.held}`);
   if (hasUpdate(app)) return h('span', { class: 'tag accent' }, 'Update');
+  if (app.installed && app.builtin) return h('span', { class: 'tag good', title: 'It comes with phpxe-desktop: updated here, never removed' }, 'Comes with phpxe-desktop');
   if (app.installed) return h('span', { class: 'tag good' }, 'Installed');
   if (app.state === 'unsigned') return h('span', { class: 'tag bad' }, 'Not signed');
   if (app.state === 'key_changed') return h('span', { class: 'tag bad' }, 'Key changed');
@@ -82,7 +83,7 @@ function buttons(app, big = false) {
   }
   if (app.held && big && !app.installed?.system) out.push(h('button', { type: 'button', onclick: () => unhold(app) }, 'Let it update'));
   if (app.state === 'key_changed' && big) out.push(h('button', { type: 'button', class: 'danger', onclick: () => trust(app) }, 'Trust the new keys…'));
-  if (app.installed && !app.installed.system && big) out.push(h('button', { type: 'button', class: 'danger', onclick: () => uninstall(app) }, 'Uninstall…'));
+  if (app.installed && !app.installed.system && !app.builtin && big) out.push(h('button', { type: 'button', class: 'danger', onclick: () => uninstall(app) }, 'Uninstall…'));
   return out;
 }
 

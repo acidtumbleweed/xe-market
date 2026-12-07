@@ -18,6 +18,8 @@ components/ → build/ by `composer build`), plain JS in public/js/market.js, se
 - **Listings are other people's data**: every entry goes through `Market::Clean()` (ids like phpxe-desktop's, https
   links only, arches `ARCHES`, text cut to size); the page builds everything with textContent (`h()` in market.js),
   never innerHTML. Icons only PNG/JPEG/WebP by magic bytes (`Apps::ImageType`), failures remembered (`.miss`).
+- **Apps that come with phpxe-desktop** = `Apps::SYSTEM` (xe-market, xe-control; install.sh installs both): updated like
+  any app, `Uninstall` refuses them, View marks them `builtin` (no Uninstall button, tag "Comes with phpxe-desktop").
 - **Installed apps** = phpxe-desktop's own records (`Installed`: $XDG_DATA_HOME/phpxe-desktop/apps/*/installed.json,
   /opt/phpxe-desktop/*): keep it in step with phpxe-desktop's install.rs. Uninstall = `<file> --uninstall [--purge]` (console apps: `--phpxe-*`);
   a record whose file is gone is removed by its `files` list. System installs are never changed (sudo).

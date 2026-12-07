@@ -20,6 +20,12 @@ namespace XeMarket;
  */
 final class Apps
 {
+    /**
+     * Apps that come with phpxe-desktop (its install.sh puts them there): updated here like any app, never uninstalled
+     * from here (`phpxe-desktop`'s own --uninstall of the app still works in a terminal).
+     */
+    public const SYSTEM = ['com.acidtumbleweed.xemarket', 'com.acidtumbleweed.xecontrol'];
+
     public function __construct(
         private Market $market,
         private Installed $installed,
@@ -88,6 +94,7 @@ final class Apps
             // Captions only: the pictures come through /screenshot?id=&n= (the page loads nothing from elsewhere).
             'screenshots' => array_column($a['screenshots'] ?? [], 'caption'),
             'self' => $id === $this->selfId,
+            'builtin' => in_array($id, self::SYSTEM, true),
             'installed' => $i === null ? null : [
                 'version' => $i['version'],
                 'system' => $i['system'],
@@ -235,6 +242,8 @@ final class Apps
         $i = $this->installed->Find($id);
         if ($i === null)
             throw new \RuntimeException('That app isn\'t installed.');
+        if (in_array($id, self::SYSTEM, true))
+            throw new \RuntimeException('It comes with phpxe-desktop, so it stays: xe-market keeps it up to date.');
         if ($i['system'])
             throw new \RuntimeException("It's installed for everyone: remove it as an administrator: sudo {$i['file']} " . ($i['kind'] === 'console' ? '--phpxe-uninstall' : '--uninstall'));
         if ($i['present'])

@@ -490,6 +490,11 @@ test('Listings: requires (the command or app ids, real ranges) and changes (text
     same(['2.0.0', '1.0.0'], array_column($v['versions'], 'version'), 'the listed version joins its older ones');
     same(['Fixed:', 'First.'], array_map(fn($x) => strtok($x['changes'], "\n"), $v['versions']));
     same(str_repeat('x', Market::MAX_CHANGES - 1) . '…', Market::Changes(str_repeat('x', 9000)));
+    $help = "**Download** the file for your computer (`x86_64` for most PCs),\nmake it executable and run it:\n\n```bash\nchmod +x a\n```\n\n"
+        . "The first time it offers to add itself. It needs a Linux\ndesktop with WebKitGTK 4.1 (`libwebkit2gtk-4.1-0`).\n\n";
+    $generated = "## What's Changed\n* Fix it by @someone\n\n**Full Changelog**: https://github.com/a/b/compare/v1...v2";
+    same("- Fixed saving", Market::ReleaseNotes("<!-- changes -->\n- Fixed saving\n<!-- /changes -->\n\n" . $help . $generated), 'xe-deploy\'s marked notes');
+    same("## What's Changed\n* Fix it by @someone", Market::ReleaseNotes($help . $generated), 'no marks: the download help and the changelog link go');
 });
 
 test('Needs: the command and needed apps come first, at versions every app can use; clashes and removals are refused', function () use ($tmp) {

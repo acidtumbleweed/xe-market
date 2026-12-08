@@ -226,6 +226,27 @@ final class Market
      * What changed in a version: plain text whose lines stay lines (Markdown-ish lists read fine as they are). The page
      * shows it as text, never as HTML.
      */
+    /** Where xe-deploy marks the author's notes in a GitHub release's text. */
+    public const NOTES_START = '<!-- changes -->';
+    public const NOTES_END = '<!-- /changes -->';
+
+    /**
+     * What a GitHub release's text says changed: the part xe-deploy marks (NOTES_START..NOTES_END), else the text
+     * without the download help the release workflows add (from "**Download** the file for your computer" to the
+     * next blank line after a WebKitGTK line) and GitHub's "**Full Changelog**: …" line.
+     */
+    public static function ReleaseNotes(string $body): string
+    {
+        $body = str_replace(["\r\n", "\r"], "\n", $body);
+        $a = strpos($body, self::NOTES_START);
+        $b = $a === false ? false : strpos($body, self::NOTES_END, $a);
+        if ($a !== false && $b !== false)
+            return trim(substr($body, $a + strlen(self::NOTES_START), $b - $a - strlen(self::NOTES_START)));
+        $body = preg_replace('~^\*\*Download\*\* the file for your computer.*?WebKitGTK[^\n]*\n(?:[^\n]+\n)*~ms', '', $body . "\n") ?? $body;
+        $body = preg_replace('~^\*\*Full Changelog\*\*:[^\n]*$~m', '', $body) ?? $body;
+        return trim($body);
+    }
+
     public static function Changes(mixed $text): string
     {
         $s = is_string($text) ? str_replace(["\r\n", "\r"], "\n", $text) : '';
@@ -319,7 +340,7 @@ final class Market
             if ($downloads)
                 $out[] = ['version' => $version, 'tag' => $tag, 'published' => substr((string)($r['published_at'] ?? ''), 0, 10),
                     'prerelease' => !empty($r['prerelease']), 'signed' => $signed, 'downloads' => $downloads,
-                    'requires' => null, 'changes' => self::Changes($r['body'] ?? '')];
+                    'requires' => null, 'changes' => self::Changes(self::ReleaseNotes((string)($r['body'] ?? '')))];
         }
         usort($out, fn($x, $y) => Range::Compare($y['version'], $x['version']));
         return ['versions' => self::WithCurrent($a, $out), 'error' => ''];

@@ -309,6 +309,54 @@
                     "caption": "Your sources: channels, collections, playlists, feeds, folders"
                 }
             ]
+        },
+        {
+            "id": "com.acidtumbleweed.xejournal",
+            "name": "xe-journal",
+            "summary": "A private journal on your computer, with entries in windows of their own.",
+            "description": "Write entries, file them in notebooks (Days, Ideas and Lists to start with) and open several at once, each in a window of its own: today's entry in one, last week's in another. There's no account and no password: the computer's own sign-in is the gate, and an optional passphrase locks it. Nothing leaves the computer. Add pictures and files, search everything, change the paper, colours and fonts, and keep a copy of the whole journal as a .zip. Built on xepress.",
+            "publisher": "acidtumbleweed",
+            "keys": [
+                "a691a0359ebc16447cc4d515aaae7cdacd975dac9879ca2dcb6aca55b680cb65",
+                "262f6be98880bbfe4cb7989ef591baaf91a5d389d44825935d228fd8b6aaec9b"
+            ],
+            "homepage": "https://github.com/acidtumbleweed/xe-journal",
+            "repository": "https://github.com/acidtumbleweed/xe-journal",
+            "icon": "https://raw.githubusercontent.com/acidtumbleweed/xe-journal/main/icon.png",
+            "license": "MIT",
+            "categories": [
+                "Office"
+            ],
+            "downloads": {
+                "x86_64": {
+                    "url": "https://github.com/acidtumbleweed/xe-journal/releases/latest/download/xe-journal-linux-x86_64"
+                },
+                "aarch64": {
+                    "url": "https://github.com/acidtumbleweed/xe-journal/releases/latest/download/xe-journal-linux-aarch64"
+                }
+            },
+            "screenshots": [
+                {
+                    "url": "https://raw.githubusercontent.com/acidtumbleweed/xe-journal/main/docs/screenshots/entry.png",
+                    "caption": "Reading an entry on the journal's paper page"
+                },
+                {
+                    "url": "https://raw.githubusercontent.com/acidtumbleweed/xe-journal/main/docs/screenshots/home.png",
+                    "caption": "Today's page, with notebooks and recent entries beside it"
+                },
+                {
+                    "url": "https://raw.githubusercontent.com/acidtumbleweed/xe-journal/main/docs/screenshots/editor.png",
+                    "caption": "Writing an entry in a window of its own"
+                },
+                {
+                    "url": "https://raw.githubusercontent.com/acidtumbleweed/xe-journal/main/docs/screenshots/entry-dark.png",
+                    "caption": "The same entry in the dark"
+                },
+                {
+                    "url": "https://raw.githubusercontent.com/acidtumbleweed/xe-journal/main/docs/screenshots/home-dark.png",
+                    "caption": "Today's page in the dark"
+                }
+            ]
         }
     ]
 }

@@ -31,6 +31,17 @@ It offers to add itself to your applications.
 - **Versions** (in an app's details): every version of it, to go back to an older one when an update goes wrong.
   An older version goes through every check below, like any install, and is **kept** there (no updates offered)
   until you choose **Let it update**. Its data stays as the newer version left it.
+- **What's new**: each version says what changed (its listing's `changes`, or its GitHub release notes). With an
+  update waiting, an app's details show every version between yours and the new one, so the fixes along the way show
+  too; Versions has each one's changes.
+- **What apps need**: an app can need the `phpxe-desktop` command at some version and other apps (phpxe-desktop's
+  manifest `requires`). Before an install xe-market works out what has to come first and asks once: updating
+  phpxe-desktop (its own `update`), installing a needed app, or moving one to a version that fits. phpxe-desktop keeps
+  one copy of each app, so a needed app goes to the newest version that fits **every** installed app needing it, which
+  can be an older one (it's then kept there, and newer versions those apps can't use are shown, not offered). A version
+  whose needs can't be met together with what's installed is refused before anything is downloaded. The downloaded
+  app's own manifest is checked again before it installs (a listing may say less; what it adds is fetched first).
+  Uninstalling an app others need asks first, naming them. Details list what an app needs and what needs it.
 - **Sources**: the apps lists it reads. It starts with the default market (`market/apps.json` in this repository); add
   anyone's list by its https:// address, order them (the first one that lists an app wins), remove them, or go back to
   the default.
@@ -89,6 +100,8 @@ A market is one JSON file served over https:// (a GitHub repository's raw file w
             "categories": ["Office"],
             "kind": "window",
             "version": "1.2.0",
+            "changes": "- Fixed: notes with emoji in the title didn't save\n- Search finds words inside links",
+            "requires": { "phpxe-desktop": ">=0.5.7", "com.example.agent": "^0.2" },
             "downloads": {
                 "x86_64": { "url": "https://github.com/example/notes/releases/latest/download/notes-linux-x86_64" },
                 "aarch64": { "url": "https://…", "sig": "https://…/notes-linux-aarch64.sig", "sha256": "…", "size": 41000000 }
@@ -115,6 +128,12 @@ A market is one JSON file served over https:// (a GitHub repository's raw file w
   same files (and their `.sig`) is offered as a version to go back to (asked from GitHub's API, once an hour). Elsewhere,
   list them: `"versions": [{ "version": "1.1.0", "published": "2026-11-01", "downloads": { "x86_64": { "url": "…" } } }]`
   (newest first, at most 30).
+- `changes` (optional, per version): what changed, plain text up to 6000 characters; lines stay lines ("- Fixed: …"
+  lists read well). Shown as text, never HTML. For GitHub releases the release notes are used.
+- `requires` (optional, per version): what that version needs, as in its `phpxe-desktop.json`: `"phpxe-desktop"` and
+  other apps' ids, each a version range (`>=0.5`, `^1.2`, `>=1 <2`, `a || b`). Listing it lets xe-market plan before
+  downloading; the file's own manifest is checked either way.
+- A `versions` entry takes `changes` and `requires` too; the top-level ones belong to the top-level `version`.
 - Everything is cleaned: unknown keys are ignored, text is cut to size, links must be https, an entry that doesn't
   qualify is left out.
 

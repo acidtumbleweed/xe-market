@@ -154,7 +154,8 @@ final class Market
         $versions = [];
         foreach (is_array($a['versions'] ?? null) ? array_slice($a['versions'], 0, self::MAX_VERSIONS) : [] as $v)
             if (is_array($v) && self::ValidVersion($vv = trim((string)($v['version'] ?? ''))) && ($vd = self::Downloads($v['downloads'] ?? null)))
-                $versions[] = ['version' => $vv, 'published' => self::Text($v['published'] ?? '', 30), 'prerelease' => !empty($v['prerelease']), 'downloads' => $vd];
+                $versions[] = ['version' => $vv, 'published' => self::Text($v['published'] ?? '', 30), 'prerelease' => !empty($v['prerelease']), 'downloads' => $vd,
+                    'requires' => self::Requires($v['requires'] ?? null, $id), 'changes' => self::Changes($v['changes'] ?? '')];
         // "keys": the publisher's keys (main + backup); an older single "key" counts as a list of one.
         $keys = [];
         foreach (is_array($a['keys'] ?? null) ? $a['keys'] : [$a['key'] ?? ''] as $k)
@@ -190,7 +191,47 @@ final class Market
             'kind' => ($a['kind'] ?? 'window') === 'console' ? 'console' : 'window',
             'downloads' => $downloads,
             'versions' => $versions,
+            // What this (the listed) version needs and what changed in it; each older version has its own.
+            'requires' => self::Requires($a['requires'] ?? null, $id),
+            'changes' => self::Changes($a['changes'] ?? ''),
         ];
+    }
+
+    /** The command a requirement can name besides app ids. */
+    public const COMMAND = 'phpxe-desktop';
+
+    public const MAX_REQUIRES = 12;
+    public const MAX_CHANGES = 6000;
+
+    /**
+     * A listing's "requires" (name => version range, as in the app's manifest): "phpxe-desktop" or another app's id.
+     * Anything else is dropped (the downloaded manifest is checked again anyway).
+     */
+    public static function Requires(mixed $r, string $self = ''): array
+    {
+        $out = [];
+        foreach (is_array($r) ? $r : [] as $name => $range)
+        {
+            $name = (string)$name;
+            $app = self::ValidId($name) && $name !== $self && !in_array($name, ['php', 'phpxe'], true); // as phpxe-desktop's manifest
+            if (($name === self::COMMAND || $app) && is_string($range) && Range::Valid($range))
+                $out[$name] = trim($range);
+            if (count($out) >= self::MAX_REQUIRES)
+                break;
+        }
+        return $out;
+    }
+
+    /**
+     * What changed in a version: plain text whose lines stay lines (Markdown-ish lists read fine as they are). The page
+     * shows it as text, never as HTML.
+     */
+    public static function Changes(mixed $text): string
+    {
+        $s = is_string($text) ? str_replace(["\r\n", "\r"], "\n", $text) : '';
+        $s = preg_replace('~[\x00-\x08\x0b-\x1f\x7f]+~u', ' ', $s) ?? '';
+        $s = trim(preg_replace("~\n{3,}~", "\n\n", $s) ?? '');
+        return mb_strlen($s) > self::MAX_CHANGES ? mb_substr($s, 0, self::MAX_CHANGES - 1) . '…' : $s;
     }
 
     public static function ValidVersion(string $v): bool
@@ -226,7 +267,7 @@ final class Market
     public function Versions(array $a, bool $fresh = false): array
     {
         if ($a['versions'])
-            return ['versions' => array_map(fn($v) => $v + ['tag' => $v['version'], 'signed' => true], $a['versions']), 'error' => ''];
+            return ['versions' => self::WithCurrent($a, array_map(fn($v) => $v + ['tag' => $v['version'], 'signed' => true], $a['versions'])), 'error' => ''];
         $repo = null;
         $assets = [];
         foreach ($a['downloads'] as $arch => $d)
@@ -274,12 +315,36 @@ final class Market
                 $downloads[$arch] = ['url' => $url, 'sig' => "$url.sig", 'sha256' => '', 'size' => $have[$name]];
                 $signed = $signed && isset($have["$name.sig"]);
             }
+            // A release's notes are its changes; what it requires is only known from its file (or a listing).
             if ($downloads)
                 $out[] = ['version' => $version, 'tag' => $tag, 'published' => substr((string)($r['published_at'] ?? ''), 0, 10),
-                    'prerelease' => !empty($r['prerelease']), 'signed' => $signed, 'downloads' => $downloads];
+                    'prerelease' => !empty($r['prerelease']), 'signed' => $signed, 'downloads' => $downloads,
+                    'requires' => null, 'changes' => self::Changes($r['body'] ?? '')];
         }
-        usort($out, fn($x, $y) => version_compare($y['version'], $x['version']));
-        return ['versions' => $out, 'error' => ''];
+        usort($out, fn($x, $y) => Range::Compare($y['version'], $x['version']));
+        return ['versions' => self::WithCurrent($a, $out), 'error' => ''];
+    }
+
+    /**
+     * The listing's own top-level version speaks for itself: its requires and changes fill in (or stand in for) that
+     * version's entry, and it's added when the list doesn't have it yet.
+     */
+    private static function WithCurrent(array $a, array $versions): array
+    {
+        if ($a['version'] === '')
+            return $versions;
+        foreach ($versions as &$v)
+            if ($v['version'] === $a['version'])
+            {
+                $v['requires'] = $a['requires'] ?: $v['requires'];
+                $v['changes'] = $a['changes'] !== '' ? $a['changes'] : $v['changes'];
+                return $versions;
+            }
+        unset($v);
+        array_unshift($versions, ['version' => $a['version'], 'tag' => $a['version'], 'published' => '', 'prerelease' => false, 'signed' => true,
+            'downloads' => $a['downloads'], 'requires' => $a['requires'], 'changes' => $a['changes']]);
+        usort($versions, fn($x, $y) => Range::Compare($y['version'], $x['version']));
+        return $versions;
     }
 
     public function ReadAll(bool $fresh = false): array

@@ -7,9 +7,12 @@
  */
 
 use XeMarket\Apps;
+use XeMarket\Command;
 use XeMarket\Http;
 use XeMarket\Installed;
 use XeMarket\Market;
+use XeMarket\NeedsException;
+use XeMarket\Range;
 use XeMarket\Payload;
 use XeMarket\Proc;
 use XeMarket\Settings;
@@ -88,11 +91,11 @@ function sign_text(string $file, array $kp, array $by = []): string
  * A stand-in app file: a shell script that installs itself the way phpxe-desktop does (installed.json in
  * $XDG_DATA_HOME/phpxe-desktop/apps/<id>/), followed by a zip with app/phpxe-desktop.json and the trailer.
  */
-function fake_app(string $file, string $id, string $version, string $name = 'Fake', bool $packed = false, string $kind = 'window'): void
+function fake_app(string $file, string $id, string $version, string $name = 'Fake', bool $packed = false, string $kind = 'window', array $requires = []): void
 {
     // A console app's own options are --phpxe-*, it has no .desktop entry and its record says kind/command.
     $p = $kind === 'console' ? '--phpxe-' : '--';
-    $record = $kind === 'console' ? ',"kind":"console","command":"fakecmd"' : '';
+    $record = ($kind === 'console' ? ',"kind":"console","command":"fakecmd"' : '') . ($requires ? ',"requires":' . json_encode($requires) : '');
     $listed = $kind === 'console' ? '' : '"%s"';
     $entry = $kind === 'console' ? '/dev/null' : "\$XDG_DATA_HOME/applications/$id.desktop";
     $listedArg = $kind === 'console' ? '' : "\"$entry\"";
@@ -120,7 +123,7 @@ function fake_app(string $file, string $id, string $version, string $name = 'Fak
     }
     else
         $z->addFromString('app/index.php', '<?php echo 1;');
-    $z->addFromString('app/phpxe-desktop.json', json_encode(['id' => $id, 'name' => $name, 'version' => $version, 'kind' => $kind, 'description' => "$name does things", 'pad' => str_repeat('x', 500)]));
+    $z->addFromString('app/phpxe-desktop.json', json_encode(['id' => $id, 'name' => $name, 'version' => $version, 'kind' => $kind, 'description' => "$name does things", 'pad' => str_repeat('x', 500)] + ($requires ? ['requires' => $requires] : [])));
     $z->close();
     $zip = file_get_contents($zipFile);
     unlink($zipFile);
@@ -455,10 +458,169 @@ test('Versions: read from GitHub releases; going back installs a chosen one (che
     // A listing's own versions win; links that aren't GitHub's latest ones name none.
     $own = $app + ['versions' => [['version' => '1.1.0', 'downloads' => [$arch => ['url' => "$gh/download/v1.1.0/rb-linux-$arch"]]], ['version' => 'bad one', 'downloads' => []]]];
     market_with($own, $files);
-    same(['1.1.0'], array_column($apps->Versions('com.example.rb')['versions'], 'version'));
+    same(['1.2.0', '1.1.0'], array_column($apps->Versions('com.example.rb')['versions'], 'version'), 'the listed version is one of them too');
     market_with(['downloads' => [$arch => ['url' => 'https://m.example/rb']]] + $app, $files);
     ok($apps->Versions('com.example.rb')['error'] !== '', 'no versions without GitHub links');
     Http::$transport = null;
+});
+
+test('Ranges: the same rules as phpxe-desktop (>=, <, ^, bare, ||, suffixes)', function () {
+    ok(Range::Allows('0.5.7', '>=0.5.7'));
+    ok(!Range::Allows('0.5.6', '>=0.5.7'));
+    ok(Range::Allows('0.2.9', '^0.2') && !Range::Allows('0.3.0', '^0.2'));
+    ok(Range::Allows('1.9.0', '^1.2') && !Range::Allows('2.0.0', '^1.2'));
+    ok(Range::Allows('0.6.1', '0.6'), 'bare = at least');
+    ok(Range::Allows('0.4.0', '^0.4 || >=1.0') && !Range::Allows('0.5.0', '^0.4 || >=1.0'));
+    ok(!Range::Allows('1.0.0-beta', '>=1.0'), 'a suffix comes before');
+    ok(Range::Allows('1.2', '>= 1.2.0 < 2'), 'spaces after operators');
+    ok(!Range::Valid('newest') && !Range::Valid('>=') && !Range::Valid(''));
+    same(0, Range::Compare('v1.2', '1.2.0'));
+});
+
+test('Listings: requires (the command or app ids, real ranges) and changes (text, lines kept) per version', function () {
+    $arch = Market::Arch();
+    $a = Market::Clean(['id' => 'com.example.r', 'name' => 'R', 'version' => '2.0.0', 'downloads' => [$arch => ['url' => 'https://e.com/r']],
+        'requires' => ['phpxe-desktop' => '>=0.5.7', 'com.example.agent' => '^0.2', 'php' => '>=8.2', 'com.example.r' => '1', 'bad id' => '1', 'com.example.x' => 'newest', 'com.example.y' => ['>=1']],
+        'changes' => "Fixed:\r\n- the <b>thing</b>\x07\n\n\n\n- another",
+        'versions' => [['version' => '1.0.0', 'downloads' => [$arch => ['url' => 'https://e.com/r1']], 'requires' => ['com.example.agent' => '^0.1'], 'changes' => 'First.']]]);
+    same(['phpxe-desktop' => '>=0.5.7', 'com.example.agent' => '^0.2'], $a['requires']);
+    same("Fixed:\n- the <b>thing</b> \n\n- another", $a['changes'], 'text as text: the page never treats it as HTML');
+    same(['com.example.agent' => '^0.1'], $a['versions'][0]['requires']);
+    $v = (new Market(new Settings('/dev/null/none'), '/tmp'))->Versions($a + ['source' => 'T', 'sourceUrl' => 'u', 'packed' => false]);
+    same(['2.0.0', '1.0.0'], array_column($v['versions'], 'version'), 'the listed version joins its older ones');
+    same(['Fixed:', 'First.'], array_map(fn($x) => strtok($x['changes'], "\n"), $v['versions']));
+    same(str_repeat('x', Market::MAX_CHANGES - 1) . '…', Market::Changes(str_repeat('x', 9000)));
+});
+
+test('Needs: the command and needed apps come first, at versions every app can use; clashes and removals are refused', function () use ($tmp) {
+    $kp = keypair();
+    $arch = Market::Arch();
+    $files = [];
+    $add = function (string $id, string $v, string $name, array $requires = []) use (&$files, $tmp, $kp) {
+        fake_app("$tmp/n-$id-$v", $id, $v, $name, false, 'window', $requires);
+        $files["https://m.example/$id-$v"] = "$tmp/n-$id-$v";
+        $files["https://m.example/$id-$v.sig"] = sign_text("$tmp/n-$id-$v", $kp);
+    };
+    foreach (['0.1.0', '0.2.0', '0.2.3', '1.0.0'] as $v)
+        $add('com.example.agent', $v, 'Agent');
+    $add('com.example.main', '1.0.0', 'Main', ['phpxe-desktop' => '>=0.5.7', 'com.example.agent' => '^0.2']);
+    $add('com.example.late', '1.0.0', 'Late', ['phpxe-desktop' => '>=0.7']);          // its listing doesn't say
+    $add('com.example.clash', '1.0.0', 'Clash', ['com.example.agent' => '^0.1']);
+    $add('com.example.old', '1.0.0', 'Old', ['phpxe-desktop' => '<0.6']);
+    $dl = fn($id, $v) => [$arch => ['url' => "https://m.example/$id-$v"]];
+    $listing = fn($id, $name, $v, $req = [], $versions = []) => ['id' => $id, 'name' => $name, 'version' => $v, 'keys' => [$kp[1]],
+        'downloads' => $dl($id, $v), 'requires' => $req, 'versions' => $versions];
+    $agentVersions = array_map(fn($v) => ['version' => $v, 'downloads' => $dl('com.example.agent', $v), 'changes' => "Agent $v"], ['1.0.0', '0.2.3', '0.2.0', '0.1.0']);
+    market_with([], $files, ['apps' => [
+        $listing('com.example.agent', 'Agent', '1.0.0', [], $agentVersions),
+        $listing('com.example.main', 'Main', '1.0.0', ['phpxe-desktop' => '>=0.5.7', 'com.example.agent' => '^0.2']),
+        $listing('com.example.late', 'Late', '1.0.0'),
+        $listing('com.example.clash', 'Clash', '1.0.0', ['com.example.agent' => '^0.1']),
+        $listing('com.example.old', 'Old', '1.0.0', ['phpxe-desktop' => '<0.6']),
+        $listing('com.example.lonely', 'Lonely', '1.0.0', ['com.example.nowhere' => '1']),
+    ]]);
+    [$apps, $settings] = apps_for("$tmp/needs");
+    // The phpxe-desktop command: 0.5.6 here; `update` brings the newest release ($newest).
+    Command::$path = '/usr/local/bin/phpxe-desktop';
+    Command::$version = '0.5.6';
+    $newest = '0.6.0';
+    $updates = 0;
+    Proc::$runner = function (array $argv) use (&$newest, &$updates) {
+        if ($argv[0] === '/usr/local/bin/phpxe-desktop')
+        {
+            same(['/usr/local/bin/phpxe-desktop', 'update'], $argv);
+            Command::$version = $newest;
+            $updates++;
+            return ['code' => 0, 'out' => "phpxe-desktop → $newest"];
+        }
+        $runner = Proc::$runner;
+        Proc::$runner = null;
+        try
+        {
+            return Proc::Run($argv);
+        }
+        finally
+        {
+            Proc::$runner = $runner;
+        }
+    };
+    try
+    {
+        $plan = $apps->Needs()->Plan('com.example.main');
+        same([], $plan['problems']);
+        same([['command', 'update', 'newest'], ['app', 'install', '0.2.3']], array_map(fn($s) => [$s['what'], $s['action'], $s['to']], $plan['steps']),
+            'the command, and the newest agent ^0.2 allows (not 1.0.0)');
+        ok(str_contains($apps->Needs()->Plan('com.example.lonely')['problems'][0], 'no source lists'), 'an app nobody lists');
+
+        $r = $apps->InstallWithNeeds('com.example.main');
+        same('1.0.0', $r['version']);
+        same([['phpxe-desktop', '0.6.0'], ['Agent', '0.2.3']], $r['fetched']);
+        same('0.2.3', (new Installed())->Find('com.example.agent')['version']);
+        same('0.2.3', $apps->Held('com.example.agent'), 'kept at the version Main can use');
+        same(['phpxe-desktop' => '>=0.5.7', 'com.example.agent' => '^0.2'], (new Installed())->Find('com.example.main')['requires'], 'from its record');
+
+        // Agent 1.0.0 is out, but Main can't use it: shown as blocked, not offered; installing it is refused.
+        $settings->SetIn('held', 'com.example.agent', null);
+        $agent = array_values(array_filter($apps->View()['apps'], fn($x) => $x['id'] === 'com.example.agent'))[0];
+        same(false, $agent['update']);
+        same(['Main (^0.2)'], $agent['blocked']);
+        same(['Main'], $agent['neededBy']);
+        same([], array_filter($apps->CheckUpdates()));
+        throws(fn() => $apps->Install('com.example.agent'), 'Main needs Agent ^0.2');
+        same(['Main (^0.2)'], array_values(array_filter($apps->Versions('com.example.agent')['versions'], fn($v) => $v['version'] === '1.0.0'))[0]['blocked']);
+        same('Agent 1.0.0', $apps->Versions('com.example.agent')['versions'][0]['changes']);
+
+        // A version that can't fit what's installed: refused before anything is fetched.
+        $before = $updates;
+        throws(fn() => $apps->InstallWithNeeds('com.example.clash'), 'no version of it that can be installed fits');
+        same(null, (new Installed())->Find('com.example.clash'));
+        same($before, $updates);
+
+        // Its file needs more than its listing said: that's fetched, then it's installed again.
+        $newest = '0.7.1';
+        $r = $apps->InstallWithNeeds('com.example.late');
+        same([['phpxe-desktop', '0.7.1']], $r['fetched']);
+        same('1.0.0', (new Installed())->Find('com.example.late')['version']);
+        // Without fetching, the same app is refused before it installs.
+        $apps->Uninstall('com.example.late');
+        Command::$version = '0.6.0';
+        try
+        {
+            $apps->Install('com.example.late');
+            throw new \RuntimeException('installed without what it needs');
+        }
+        catch (NeedsException $e)
+        {
+            same('unmet', $e->kind);
+            same(['phpxe-desktop' => ['need' => '>=0.7', 'have' => '0.6.0']], $e->details['unmet']);
+        }
+        same(null, (new Installed())->Find('com.example.late'));
+
+        // The newest command doesn't fit: it stops there, saying so.
+        throws(fn() => $apps->InstallWithNeeds('com.example.old'), 'doesn\'t fit');
+        same(null, (new Installed())->Find('com.example.old'));
+
+        // Removing what others need asks first.
+        try
+        {
+            $apps->Uninstall('com.example.agent');
+            throw new \RuntimeException('removed what Main needs');
+        }
+        catch (NeedsException $e)
+        {
+            same('needed', $e->kind);
+            same(['Main'], array_column($e->details, 'name'));
+        }
+        ok((new Installed())->Find('com.example.agent') !== null);
+        $apps->Uninstall('com.example.agent', false, true);
+        same(null, (new Installed())->Find('com.example.agent'));
+        $apps->Uninstall('com.example.main');
+    }
+    finally
+    {
+        Proc::$runner = null;
+        Command::$path = Command::$version = null;
+    }
 });
 
 test('Backup keys: the backup vouches for a new main key; a stranger can\'t; a listing alone changes nothing', function () use ($tmp) {

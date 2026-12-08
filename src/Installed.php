@@ -21,7 +21,7 @@ final class Installed
         return $data . '/phpxe-desktop/apps';
     }
 
-    /** id => ['id', 'version', 'file', 'system', 'name', 'description', 'icon' (a file or ''), 'files', 'present', 'kind' (window|console), 'command'] */
+    /** id => ['id', 'version', 'file', 'system', 'name', 'description', 'icon' (a file or ''), 'files', 'present', 'kind' (window|console), 'command', 'requires' (null = not recorded)] */
     public function All(): array
     {
         $out = [];
@@ -39,6 +39,39 @@ final class Installed
     public function Find(string $id): ?array
     {
         return $this->All()[$id] ?? null;
+    }
+
+    /** Older records' requirements, read from their files once per run (file|mtime => requires). */
+    private static array $read = [];
+
+    /** What an installed app needs (name => range): its record's, else its file's manifest (nothing when unreadable). */
+    public function Requires(array $app): array
+    {
+        if ($app['requires'] !== null)
+            return $app['requires'];
+        if (!$app['present'])
+            return [];
+        $key = $app['file'] . '|' . @filemtime($app['file']);
+        try
+        {
+            return self::$read[$key] ??= Market::Requires(Payload::Manifest($app['file'])['requires'] ?? null, $app['id']);
+        }
+        catch (\Throwable)
+        {
+            return self::$read[$key] = [];
+        }
+    }
+
+    /**
+     * Every installed app that needs $name ("phpxe-desktop" or an app id): [[id, name, range], …].
+     */
+    public function NeededBy(string $name, ?string $except = null): array
+    {
+        $out = [];
+        foreach ($this->All() as $id => $app)
+            if ($id !== $except && isset(($r = $this->Requires($app))[$name]))
+                $out[] = ['id' => $id, 'name' => $app['name'], 'range' => $r[$name]];
+        return $out;
     }
 
     private static function Read(string $json, bool $system): ?array
@@ -86,6 +119,8 @@ final class Installed
             'present' => is_file($r['file']),
             'kind' => $kind,
             'command' => $command !== '' ? $command : basename($r['file']),
+            // What it needs (phpxe-desktop 0.5.7+ records it); null = an older record: Requires() reads its file.
+            'requires' => is_array($r['requires'] ?? null) ? Market::Requires($r['requires'], $r['id']) : null,
         ];
     }
 }

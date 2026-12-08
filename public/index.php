@@ -5,11 +5,15 @@
  *
  *   GET  /                    the page (Discover, Installed, Sources; drawn by js/market.js)
  *   GET  /api/apps[?fresh=1]  every listed app with what's installed, and the sources
- *   GET  /api/versions?id=    a listed app's versions (to go back to an older one)
+ *   GET  /api/versions?id=    a listed app's versions (to go back to an older one), each with its changes and needs
+ *   GET  /api/plan?id=[&version=]  what installing it would fetch first (Needs::Plan)
  *   GET  /api/progress?id=    how an install is going
  *   GET  /icon?id=            an app's icon
  *   GET  /screenshot?id=&n=   a listed app's screenshot
- *   POST /api/install (version = a chosen one, held there)|unhold|uninstall|open|trust|updates, /api/sources/add|remove|move|reset
+ *   POST /api/install (version = a chosen one, held there; what it needs first)|unhold|uninstall (evenIfNeeded)|open|trust|updates,
+ *        /api/sources/add|remove|move|reset
+ *
+ * A refusal about needs answers 409 with `kind` (unmet|needed) and `details`, so the page can ask.
  *
  * POSTs need header X-Xe-Market: 1 and a local Host (another site can't send that without asking first).
  * It runs the same in phpxe-desktop and in a browser (php -S 127.0.0.1:8170 -t public).
@@ -21,6 +25,7 @@ use Phpxe\Desktop\Desktop;
 use XeMarket\Apps;
 use XeMarket\Installed;
 use XeMarket\Market;
+use XeMarket\NeedsException;
 use XeMarket\Settings;
 
 require __DIR__ . '/../vendor/autoload.php';
@@ -71,9 +76,9 @@ if ($method === 'POST')
     try
     {
         match ($path) {
-            '/api/install' => json_out(['ok' => true] + $apps->Install($id, !empty($b['allowOlder']), str_in($b, 'version') ?: null)),
+            '/api/install' => json_out(['ok' => true] + $apps->InstallWithNeeds($id, !empty($b['allowOlder']), str_in($b, 'version') ?: null)),
             '/api/unhold' => json_out(['ok' => true] + ($apps->Release($id) ?? [])),
-            '/api/uninstall' => json_out(['ok' => true, 'out' => $apps->Uninstall($id, !empty($b['purge']))]),
+            '/api/uninstall' => json_out(['ok' => true, 'out' => $apps->Uninstall($id, !empty($b['purge']), !empty($b['evenIfNeeded']))]),
             '/api/open' => json_out(['ok' => true] + ($apps->Open($id) ?? [])),
             '/api/trust' => json_out(['ok' => true] + ($apps->Trust($id) ?? [])),
             '/api/updates' => json_out(['ok' => true, 'updates' => $apps->CheckUpdates()]),
@@ -83,6 +88,10 @@ if ($method === 'POST')
             '/api/sources/reset' => json_out(['ok' => true] + ($market->ResetSources() ?? [])),
             default => json_out(['error' => 'Not found'], 404),
         };
+    }
+    catch (NeedsException $e)
+    {
+        json_out(['error' => $e->getMessage(), 'kind' => $e->kind, 'details' => $e->details], 409);
     }
     catch (\InvalidArgumentException | \RuntimeException $e)
     {
@@ -98,6 +107,18 @@ if ($path === '/api/versions')
     try
     {
         json_out($apps->Versions((string)($_GET['id'] ?? ''), !empty($_GET['fresh'])));
+    }
+    catch (\RuntimeException $e)
+    {
+        json_out(['error' => $e->getMessage()], 422);
+    }
+}
+
+if ($path === '/api/plan')
+{
+    try
+    {
+        json_out($apps->Needs()->Plan((string)($_GET['id'] ?? ''), ((string)($_GET['version'] ?? '')) ?: null));
     }
     catch (\RuntimeException $e)
     {

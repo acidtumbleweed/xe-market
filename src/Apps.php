@@ -32,7 +32,14 @@ final class Apps
         private Settings $settings,
         private string $cacheDir,
         private string $selfId = 'com.acidtumbleweed.xemarket',
+        private ?Needs $needs = null,
     ) {
+    }
+
+    /** What apps need and how to get it (requires): see Needs. */
+    public function Needs(): Needs
+    {
+        return $this->needs ??= new Needs($this->market, $this->installed, new Command());
     }
 
     /** Every listed app with what's on this computer, plus installed apps no source lists. */
@@ -106,15 +113,23 @@ final class Apps
             ],
             'held' => $i !== null ? $this->Held($id) : null,
             'update' => $a !== null && $i !== null && $a['version'] !== '' && $i['version'] !== '' && $this->Held($id) === null
-                && version_compare($a['version'], $i['version'], '>'),
+                && Range::Compare($a['version'], $i['version']) > 0 && !$this->Blocks($id, $a['version']),
+            // A newer version some installed app can't use (it needs an older one): shown, not offered as the update.
+            'blocked' => $a !== null && $i !== null && $a['version'] !== '' && Range::Compare($a['version'], $i['version']) > 0
+                ? $this->Blocks($id, $a['version']) : [],
+            'requires' => $a['requires'] ?? ($i !== null ? $this->installed->Requires($i) : []),
+            'neededBy' => $i !== null ? array_column($this->installed->NeededBy($id, $id), 'name') : [],
+            'changes' => $a['changes'] ?? '',
         ];
     }
 
     /**
      * Installs (or updates) a listed app. Returns ['name', 'version', 'file', 'out']. Throws with the reason; nothing
-     * of the app runs unless every check passed.
+     * of the app runs unless every check passed. It doesn't fetch what the app needs: InstallWithNeeds() does, and
+     * this refuses (NeedsException 'unmet') when the downloaded app needs something that isn't here. $hold = keep it at
+     * this version (default: when a $version was chosen).
      */
-    public function Install(string $id, bool $allowOlder = false, ?string $version = null): array
+    public function Install(string $id, bool $allowOlder = false, ?string $version = null, ?bool $hold = null): array
     {
         $a = $this->market->Apps()[$id] ?? null;
         if ($a === null)
@@ -175,6 +190,15 @@ final class Apps
                 throw new \RuntimeException("{$a['name']} is installed for everyone: update it as an administrator (sudo <file> --install --system).");
             if ($here !== null && !$allowOlder && $here['version'] !== '' && version_compare($m['version'], $here['version'], '<'))
                 throw new \RuntimeException("The download ({$m['version']}) is older than what's installed ({$here['version']}).");
+            // Apps that need this one must still have what they need afterwards.
+            foreach ($this->installed->NeededBy($id, $id) as $d)
+                if (!Range::Allows($m['version'], $d['range']))
+                    throw new \RuntimeException("{$d['name']} needs {$a['name']} {$d['range']}, and the download is {$m['version']}: choose a version that fits under Versions.");
+            // What the file itself says it needs (the listing may not have said, or said less).
+            $unmet = $this->Needs()->Unmet(Market::Requires($m['requires'] ?? null, $id));
+            if ($unmet)
+                throw new NeedsException("{$a['name']} {$m['version']} needs " . self::NeedList($unmet) . '.', 'unmet',
+                    ['requires' => Market::Requires($m['requires'] ?? null, $id), 'unmet' => $unmet]);
 
             chmod($file, 0755);
             $this->Progress($id, 'installing');
@@ -189,7 +213,7 @@ final class Apps
 
             $this->settings->SetIn('keys', $id, self::NextPinned($pinned, $a['keys'], $checked));
             $this->settings->SetIn('from', $id, ['source' => $a['sourceUrl'], 'sha256' => $sig['sha256'], 'version' => $m['version'], 'at' => gmdate('Y-m-d H:i:s')]);
-            $this->settings->SetIn('held', $id, $version !== null ? $m['version'] : null);
+            $this->settings->SetIn('held', $id, ($hold ?? $version !== null) ? $m['version'] : null);
             $this->Progress($id, 'done');
             return ['name' => (string)($m['name'] ?? $a['name']), 'version' => $m['version'], 'file' => $now['file'], 'out' => $r['out'], 'self' => $id === $this->selfId,
                 'kind' => $now['kind'], 'command' => $now['command']];
@@ -204,6 +228,77 @@ final class Apps
             @unlink($file);
             @unlink($file . '.part');
         }
+    }
+
+    /**
+     * Installs $id after what it needs (Needs::Plan: the phpxe-desktop command updated, needed apps installed or moved to
+     * a version every app needing them can use), each through every check of Install(). Refuses before anything when
+     * the plan has problems. When the downloaded app turns out to need more than its listing said, that is fetched and
+     * it's installed again (once). Returns Install()'s answer + 'fetched' => [[name, version]].
+     */
+    public function InstallWithNeeds(string $id, bool $allowOlder = false, ?string $version = null): array
+    {
+        $fetched = [];
+        $requires = null;
+        for ($try = 0; ; $try++)
+        {
+            $plan = $this->Needs()->Plan($id, $version, $requires);
+            if ($plan['problems'])
+                throw new \RuntimeException(implode(' ', $plan['problems']));
+            foreach ($plan['steps'] as $step)
+                $fetched[] = $this->Fetch($step, $id);
+            try
+            {
+                return $this->Install($id, $allowOlder, $version) + ['fetched' => $fetched];
+            }
+            catch (NeedsException $e)
+            {
+                if ($e->kind !== 'unmet' || $try > 0)
+                    throw $e;
+                $requires = $e->details['requires'];
+            }
+        }
+    }
+
+    /** Carries out one step of a plan. Returns [name, version]. */
+    private function Fetch(array $step, string $for): array
+    {
+        $this->Progress($for, 'needs', 0, 0, "{$step['name']} " . ($step['to'] === 'newest' ? '' : $step['to']));
+        if ($step['what'] === 'command')
+        {
+            $v = $this->Needs()->Command()->Update();
+            // Its newest release has to fit what this app and the installed ones need.
+            $ranges = array_filter(array_map('trim', explode(',', $step['need'])));
+            foreach ($this->installed->NeededBy(Market::COMMAND, $for) as $d)
+                $ranges[] = $d['range'];
+            if (!Range::AllowsAll($v, $ranges))
+                throw new \RuntimeException("phpxe-desktop is $v now, which doesn't fit " . implode(', ', array_unique($ranges)) . ': choose its version with phpxe-desktop update --version.');
+            return ['phpxe-desktop', $v];
+        }
+        $a = $this->market->Apps()[$step['id']];
+        $listed = $step['to'] === $a['version'];
+        // A needed app put at an older version than its newest stays there (held) until nothing needs that.
+        $r = $this->Install($step['id'], true, $listed ? null : $step['to'], !$listed);
+        return [$r['name'], $r['version']];
+    }
+
+    /** Installed apps that can't use $id at $version: their names. */
+    public function Blocks(string $id, string $version): array
+    {
+        $out = [];
+        foreach ($this->installed->NeededBy($id, $id) as $d)
+            if (!Range::Allows($version, $d['range']))
+                $out[] = "{$d['name']} ({$d['range']})";
+        return $out;
+    }
+
+    /** "phpxe-desktop >=0.5.7 (0.5.6 here), xe-agent ^0.2 (not installed)" */
+    public static function NeedList(array $unmet): string
+    {
+        $parts = [];
+        foreach ($unmet as $name => $u)
+            $parts[] = "$name {$u['need']} (" . ($u['have'] === null ? 'not installed' : "{$u['have']} here") . ')';
+        return implode(', ', $parts);
     }
 
     /** The version an app was rolled back to and is kept at (no updates offered), or null. */
@@ -231,17 +326,21 @@ final class Apps
         $r['versions'] = array_map(fn($v) => [
             'version' => $v['version'], 'published' => $v['published'], 'prerelease' => $v['prerelease'], 'signed' => $v['signed'],
             'here' => $v['version'] === $here, 'forThis' => isset($v['downloads'][$arch]), 'size' => $v['downloads'][$arch]['size'] ?? 0,
+            'changes' => $v['changes'] ?? '', 'requires' => $v['requires'] ?? null, 'blocked' => $this->Blocks($id, $v['version']),
         ], $r['versions']);
         $r['held'] = $this->Held($id);
         return $r;
     }
 
     /** Takes an installed app away (its data too with $purge). Returns what it said. */
-    public function Uninstall(string $id, bool $purge = false): string
+    public function Uninstall(string $id, bool $purge = false, bool $evenIfNeeded = false): string
     {
         $i = $this->installed->Find($id);
         if ($i === null)
             throw new \RuntimeException('That app isn\'t installed.');
+        // Apps that need it would stop working: the page asks first ($evenIfNeeded).
+        if (!$evenIfNeeded && ($by = $this->installed->NeededBy($id, $id)))
+            throw new NeedsException(implode(', ', array_column($by, 'name')) . (count($by) > 1 ? ' need ' : ' needs ') . "{$i['name']}: remove it anyway?", 'needed', $by);
         if (in_array($id, self::SYSTEM, true))
             throw new \RuntimeException('It comes with phpxe-desktop, so it stays: xe-market keeps it up to date.');
         if ($i['system'])
@@ -351,7 +450,7 @@ final class Apps
                 continue;
             if ($a['version'] !== '' && $i['version'] !== '')
             {
-                $out[$id] = version_compare($a['version'], $i['version'], '>');
+                $out[$id] = Range::Compare($a['version'], $i['version']) > 0 && !$this->Blocks($id, $a['version']);
                 continue;
             }
             $sigText = Http::Get($d['sig'], Signature::MAX_BYTES);

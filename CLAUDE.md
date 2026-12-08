@@ -9,6 +9,19 @@ components/ → build/ by `composer build`), plain JS in public/js/market.js, se
   `vouched` = signer + endorsers whose `endorsed-by` verifies) then `Accepts` again; `Payload::Manifest` id = listed,
   not older; `<file> --install`; pin `NextPinned()` (a listing never adds a key; a vouched-for rotation drops keys the
   listing dropped). `Trust()` = the listing's keys, only by the person. Keep the order and every refusal a test.
+- **Needs** (`Needs`, `Command`, `Range`, `NeedsException`): apps' `requires` (phpxe-desktop manifest; listing
+  `requires` per version, `Market::Requires`; installed ones from installed.json, else the file's manifest:
+  `Installed::Requires/NeededBy`). `Needs::Plan` = steps (the command first: `Command::Update` = `phpxe-desktop update`;
+  then apps deepest first, each at the newest signed, non-prerelease version fitting EVERY installed app needing it, held
+  when not the newest) + problems (any = refused before anything downloads). `Apps::InstallWithNeeds` runs a plan, then
+  `Install`, which refuses a version breaking an installed app that needs it and throws NeedsException `unmet` when the
+  downloaded manifest needs more (fetched, then installed again once). `Uninstall` throws `needed` unless
+  `evenIfNeeded`. View: `requires`, `neededBy`, `blocked` (an update some app can't use: never `update`). Routes answer
+  NeedsException as 409 with `kind`/`details`. `Range` = phpxe-desktop's version.rs rules: keep them alike. Keep the
+  Needs test green.
+- **Changes**: `Market::Changes` (plain text, lines kept, `MAX_CHANGES`) per version (listing `changes`, GitHub
+  release `body`); `WithCurrent` lets the top-level version's requires/changes stand for that version. The page shows
+  them with textContent in `white-space: pre-line` (What's new since the installed version, each version's Changes).
 - **Packed lists**: a list with `"requires": ["packed"]` (market/apps.json has it) gives its apps `packed`; `Install`
   refuses a file that isn't `Payload::Packed` (app/app.phar + only the manifest and icon beside it).
 - **Versions** = `Market::Versions` (the listing's `versions`, else GitHub releases of the repo its

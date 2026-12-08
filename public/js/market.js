@@ -20,7 +20,7 @@ async function api(path, body) {
   const opts = body === undefined ? {} : { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Xe-Market': '1' }, body: JSON.stringify(body) };
   const res = await fetch(path, opts);
   const data = await res.json().catch(() => ({ error: `The app answered ${res.status}.` }));
-  if (!res.ok || data.error) throw new Error(data.error || `The app answered ${res.status}.`);
+  if (!res.ok || data.error) throw Object.assign(new Error(data.error || `The app answered ${res.status}.`), { data });
   return data;
 }
 
@@ -169,6 +169,8 @@ function details(app) {
     ['Publisher keys', app.keys.map((k) => `${k.slice(0, 12)}…${k.slice(-6)}${app.pinned.includes(k) ? ' (trusted)' : ''}`).join('\n')],
     ['Command', app.installed?.kind === 'console' ? `${app.installed.command}  (run it in a terminal; ${app.installed.command} --help for more)` : ''],
     ['Kind', app.kind === 'console' ? 'Command-line app (no window)' : ''],
+    ['Needs', needsText(app.requires)],
+    ['Needed by', (app.neededBy || []).join(', ')],
     ['Installed at', app.installed?.file],
   ].filter(([, v]) => v);
   const links = [['Website', app.homepage], ['Source code', app.repository]].filter(([, u]) => u);
@@ -179,6 +181,8 @@ function details(app) {
     app.why ? h('p', { class: 'note' }, app.why) : null,
     app.installed?.system ? h('p', { class: 'note' }, 'It\'s installed for everyone on this computer, so only an administrator can update or remove it.') : null,
     app.self && app.installed ? h('p', { class: 'muted small' }, 'This is xe-market itself: after an update, close it and open it again.') : null,
+    app.blocked?.length ? h('p', { class: 'note' }, `${app.version} is out, but ${app.blocked.join(', ')} can't use it, so it isn't offered as the update. Versions shows the ones they can use.`) : null,
+    whatsNew(app),
     gallery(app),
     app.description ? h('p', { class: 'description' }, app.description) : null,
     h('dl', { class: 'facts' }, facts.flatMap(([k, v]) => [h('dt', {}, k), h('dd', {}, v)])),
@@ -254,6 +258,31 @@ function closeViewer() {
   v.replaceChildren();
 }
 
+// What an app needs, by name where the list knows it: "phpxe-desktop >=0.5.7, xe-agent ^0.2".
+function needsText(requires) {
+  const names = Object.fromEntries((state.data?.apps || []).map((a) => [a.id, a.name]));
+  return Object.entries(requires || {}).map(([id, range]) => `${names[id] || id} ${range}`).join(', ');
+}
+
+// A version's changes, as text (a listing is other people's words: never HTML).
+function changesBlock(title, text) {
+  return h('div', { class: 'changes' }, title ? h('h4', {}, title) : null, h('p', { class: 'changes-text' }, text));
+}
+
+// What's new: with an update, every version between the installed one and the new one (so fixes along the way show);
+// otherwise the listed version's own changes.
+function whatsNew(app) {
+  if (!app.listed) return null;
+  if (!hasUpdate(app) || !app.installed?.version) return app.changes ? h('details', { class: 'whats-new' }, h('summary', {}, `What's new in ${app.version}`), changesBlock('', app.changes)) : null;
+  const box = h('details', { class: 'whats-new', open: true }, h('summary', {}, `What's new since ${app.installed.version}`), h('p', { class: 'muted small' }, 'Reading its versions…'));
+  api(`/api/versions?id=${encodeURIComponent(app.id)}`).then((r) => {
+    const newer = r.versions.filter((v) => cmp(v.version, app.installed.version) > 0 && (!app.version || cmp(v.version, app.version) <= 0) && !v.prerelease);
+    const blocks = newer.filter((v) => v.changes).map((v) => changesBlock(`${v.version}${v.published ? ` · ${v.published}` : ''}`, v.changes));
+    box.replaceChildren(box.firstChild, ...(blocks.length ? blocks : [h('p', { class: 'muted small' }, app.changes || 'Its publisher didn\'t say what changed.')]));
+  }).catch(() => box.replaceChildren(box.firstChild, app.changes ? changesBlock('', app.changes) : h('p', { class: 'muted small' }, 'Its versions couldn\'t be read.')));
+  return box;
+}
+
 // Older versions, to go back to one: the same checks as any install, and it's kept there until "Let it update".
 function versionsBox(app) {
   const box = h('details', { class: 'versions' }, h('summary', {}, 'Versions'), h('p', { class: 'muted small' }, 'Reading its versions…'));
@@ -268,11 +297,14 @@ function versionsBox(app) {
         v.prerelease ? h('span', { class: 'tag' }, 'Pre-release') : null,
         v.here ? h('span', { class: 'tag good' }, 'Installed') : null,
         h('span', { class: 'muted small' }, [v.published, size(v.size)].filter(Boolean).join(' · ')),
+        v.blocked?.length ? h('span', { class: 'tag bad', title: `${v.blocked.join(', ')} can't use this version` }, `Not for ${v.blocked.join(', ')}`) : null,
         h('span', { class: 'spacer' }),
         !v.signed ? h('span', { class: 'muted small' }, 'Not signed')
           : !v.forThis ? h('span', { class: 'muted small' }, 'Not for this computer')
           : v.here ? null
-          : h('button', { type: 'button', onclick: () => installVersion(app, v.version) }, app.installed && cmp(v.version, app.installed.version) < 0 ? 'Go back to this' : 'Install this')));
+          : h('button', { type: 'button', onclick: () => installVersion(app, v.version) }, app.installed && cmp(v.version, app.installed.version) < 0 ? 'Go back to this' : 'Install this'),
+        v.requires && Object.keys(v.requires).length ? h('div', { class: 'muted small version-needs' }, `Needs ${needsText(v.requires)}`) : null,
+        v.changes ? h('details', { class: 'version-changes' }, h('summary', { class: 'small' }, 'Changes'), changesBlock('', v.changes)) : null));
       box.replaceChildren(...[box.firstChild,
         r.error ? h('p', { class: 'muted small' }, r.error) : null,
         rows.length ? h('ul', { class: 'version-list' }, rows) : (r.error ? null : h('p', { class: 'muted small' }, 'No versions found.')),
@@ -313,7 +345,27 @@ function closeDetails() {
 
 const STAGES = { signature: 'Checking its signature…', download: 'Downloading', checking: 'Checking the download…', installing: 'Installing…', done: 'Done' };
 
+const ACTIONS = { install: 'install', update: 'update to', downgrade: 'go back to' };
+
+// What installing it would fetch first (its needs): nothing = straight on; problems = it can't; else asked.
+async function planOk(app, version) {
+  let plan;
+  try {
+    plan = await api(`/api/plan?id=${encodeURIComponent(app.id)}${version ? `&version=${encodeURIComponent(version)}` : ''}`);
+  } catch (e) { toast(`${app.name}: ${e.message}`, true); return false; }
+  if (plan.problems.length) {
+    alert(`${app.name} can't be installed yet:\n\n${plan.problems.map((p) => `• ${p}`).join('\n')}`);
+    return false;
+  }
+  if (!plan.steps.length) return true;
+  const lines = plan.steps.map((s) => s.what === 'command'
+    ? `• Update phpxe-desktop (${s.have} here; it needs ${s.need})`
+    : `• ${ACTIONS[s.action][0].toUpperCase()}${ACTIONS[s.action].slice(1)} ${s.name} ${s.to}${s.have ? ` (${s.have} here)` : ''}, for ${s.for}`);
+  return confirm(`${app.name} ${plan.app.version} needs more first. xe-market will:\n\n${lines.join('\n')}\n\nEach is checked like any install. Go ahead?`);
+}
+
 async function install(app, version) {
+  if (!(await planOk(app, version))) return;
   state.busy.add(app.id);
   render();
   let polling = true;
@@ -325,7 +377,8 @@ async function install(app, version) {
           const pct = p.total ? Math.min(100, Math.round((p.done / p.total) * 100)) : null;
           $('.progress-bar', el).style.width = p.stage === 'download' ? `${pct ?? 30}%` : p.stage === 'done' || p.stage === 'installing' || p.stage === 'checking' ? '100%' : '5%';
           $('.progress-bar', el).classList.toggle('pulse', p.stage === 'download' && pct === null);
-          $('span', el).textContent = p.stage === 'download' ? `Downloading ${pct !== null ? pct + '%' : size(p.done)}` : STAGES[p.stage] || 'Starting…';
+          $('span', el).textContent = p.stage === 'download' ? `Downloading ${pct !== null ? pct + '%' : size(p.done)}`
+            : p.stage === 'needs' ? `Getting ${p.error.trim()} first…` : STAGES[p.stage] || 'Starting…';
         }
       } catch { /* the next poll */ }
       await new Promise((r) => setTimeout(r, 400));
@@ -334,7 +387,8 @@ async function install(app, version) {
   poll();
   try {
     const r = await api('/api/install', version ? { id: app.id, version } : { id: app.id });
-    toast(r.self ? `${r.name} ${r.version} is installed: close xe-market and open it again to use it.` : r.kind === 'console' ? `${r.name} ${r.version} is installed: run ${r.command} in a terminal.` : `${r.name} ${r.version} is installed.`);
+    const fetched = (r.fetched || []).map(([n, v]) => `${n} ${v}`).join(', ');
+    if (fetched) toast(`${r.name} ${r.version} is installed, with ${fetched}.`); else toast(r.self ? `${r.name} ${r.version} is installed: close xe-market and open it again to use it.` : r.kind === 'console' ? `${r.name} ${r.version} is installed: run ${r.command} in a terminal.` : `${r.name} ${r.version} is installed.`);
   } catch (e) {
     toast(`${app.name}: ${e.message}`, true);
   } finally {
@@ -353,9 +407,15 @@ async function uninstall(app) {
   state.busy.add(app.id);
   render();
   try {
-    await api('/api/uninstall', { id: app.id, purge });
+    try {
+      await api('/api/uninstall', { id: app.id, purge });
+    } catch (e) {
+      // Other apps need it: say which, and only go on when asked to.
+      if (e.data?.kind !== 'needed' || !confirm(`${e.message}\n\nWithout it, ${e.data.details.map((d) => d.name).join(' and ')} may stop working.`)) throw e.data?.kind === 'needed' ? new Error(`${app.name} stays.`) : e;
+      await api('/api/uninstall', { id: app.id, purge, evenIfNeeded: true });
+    }
     toast(`${app.name} is uninstalled${purge ? ', with its data' : ''}.`);
-  } catch (e) { toast(e.message, true); }
+  } catch (e) { toast(e.message, !e.message.endsWith('stays.')); }
   finally { state.busy.delete(app.id); await load(); }
 }
 

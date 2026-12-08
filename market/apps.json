@@ -170,6 +170,55 @@
             ]
         },
         {
+            "id": "com.acidtumbleweed.xewidget",
+            "name": "xe-widget",
+            "summary": "Widgets on your desktop, offered by your apps: you choose which, where and how big.",
+            "description": "Comes with phpxe-desktop. Apps you install offer widgets (a clock, the projects you haven't pushed, a slideshow of what to watch next); xe-widget finds them by itself, and nothing shows until you allow the app. Each widget sits on the desktop like an OS widget: under your other windows, on every workspace, out of the taskbar. Drag it anywhere, pick its size, and click it to open its app. A widget is only a drawing: it can't go online, read your files or reach other apps. Starts at sign-in only if you turn that on. Needs X11 (or XWayland).",
+            "publisher": "acidtumbleweed",
+            "keys": [
+                "a691a0359ebc16447cc4d515aaae7cdacd975dac9879ca2dcb6aca55b680cb65",
+                "262f6be98880bbfe4cb7989ef591baaf91a5d389d44825935d228fd8b6aaec9b"
+            ],
+            "homepage": "https://github.com/acidtumbleweed/xe-widget",
+            "repository": "https://github.com/acidtumbleweed/xe-widget",
+            "icon": "https://raw.githubusercontent.com/acidtumbleweed/xe-widget/main/icon.png",
+            "license": "MIT",
+            "categories": [
+                "Utility",
+                "System"
+            ],
+            "downloads": {
+                "x86_64": {
+                    "url": "https://github.com/acidtumbleweed/xe-widget/releases/latest/download/xe-widget-linux-x86_64"
+                },
+                "aarch64": {
+                    "url": "https://github.com/acidtumbleweed/xe-widget/releases/latest/download/xe-widget-linux-aarch64"
+                }
+            },
+            "screenshots": [
+                {
+                    "url": "https://raw.githubusercontent.com/acidtumbleweed/xe-widget/main/docs/screenshots/desktop.png",
+                    "caption": "Widgets on the desktop"
+                },
+                {
+                    "url": "https://raw.githubusercontent.com/acidtumbleweed/xe-widget/main/docs/screenshots/board.png",
+                    "caption": "Everything on the desktop at once"
+                },
+                {
+                    "url": "https://raw.githubusercontent.com/acidtumbleweed/xe-widget/main/docs/screenshots/arrange.png",
+                    "caption": "Sizes, slideshow speed, moving them"
+                },
+                {
+                    "url": "https://raw.githubusercontent.com/acidtumbleweed/xe-widget/main/docs/screenshots/apps.png",
+                    "caption": "Apps wait until you allow them"
+                },
+                {
+                    "url": "https://raw.githubusercontent.com/acidtumbleweed/xe-widget/main/docs/screenshots/board-dark.png",
+                    "caption": "In the dark"
+                }
+            ]
+        },
+        {
             "id": "com.acidtumbleweed.xedeploy",
             "name": "xe-deploy",
             "summary": "Follow your projects and release them without typing git commands.",

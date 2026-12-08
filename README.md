@@ -23,7 +23,7 @@ It offers to add itself to your applications.
 - **Discover**: every app the sources list, with search and categories. Click one for its details.
 - **Installed**: every phpxe-desktop app on this computer, however it was installed (by xe-market, by hand with
   `<app> --install`, or for everyone with `--system`). Open, update, uninstall (with or without its data).
-  xe-market and xe-control come with phpxe-desktop: they're updated here but never uninstalled from here.
+  xe-market, xe-control and xe-widget come with phpxe-desktop: they're updated here but never uninstalled from here.
   Every time xe-market opens it reads its sources again and checks for updates; **Open** stays greyed out until it
   knows whether there's one. **Check for updates** asks each app's signature whether a newer file is out. A
   command-line app (phpxe-desktop's console apps) is installed as a command on your PATH: instead of Open it has

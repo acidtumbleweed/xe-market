@@ -24,7 +24,7 @@ final class Apps
      * Apps that come with phpxe-desktop (its install.sh puts them there): updated here like any app, never uninstalled
      * from here (`phpxe-desktop`'s own --uninstall of the app still works in a terminal).
      */
-    public const SYSTEM = ['com.acidtumbleweed.xemarket', 'com.acidtumbleweed.xecontrol'];
+    public const SYSTEM = ['com.acidtumbleweed.xemarket', 'com.acidtumbleweed.xecontrol', 'com.acidtumbleweed.xewidget'];
 
     public function __construct(
         private Market $market,

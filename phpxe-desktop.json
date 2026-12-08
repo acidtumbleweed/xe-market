@@ -1,7 +1,7 @@
 {
     "id": "com.acidtumbleweed.xemarket",
     "name": "xe-market",
-    "version": "0.2.8",
+    "version": "0.2.9",
     "description": "Find, install, update and remove phpxe-desktop apps.",
     "docroot": "public",
     "entry": "public/index.php",

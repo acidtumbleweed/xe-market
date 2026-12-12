@@ -499,6 +499,12 @@ async function load(fresh = false) {
   try {
     state.data = await api(`/api/apps${fresh ? '?fresh=1' : ''}`);
     render();
+    // Sizes the lists don't give come from the apps' releases, after the page is up.
+    api('/api/sizes').then((r) => {
+      let any = false;
+      for (const a of state.data.apps) if (!a.size && r.sizes[a.id]) { a.size = r.sizes[a.id]; any = true; }
+      if (any) render();
+    }).catch(() => {});
   } catch (e) { toast(e.message, true); }
 }
 

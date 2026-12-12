@@ -5,6 +5,7 @@
  *
  *   GET  /                    the page (Discover, Installed, Sources; drawn by js/market.js)
  *   GET  /api/apps[?fresh=1]  every listed app with what's installed, and the sources
+ *   GET  /api/sizes            download sizes the listings don't give (from the apps' GitHub releases, cached)
  *   GET  /api/storage[?id=]    room installed apps take (file, unpacked copy, cache, data)
  *   GET  /api/versions?id=    a listed app's versions (to go back to an older one), each with its changes and needs
  *   GET  /api/plan?id=[&version=]  what installing it would fetch first (Needs::Plan)
@@ -102,6 +103,9 @@ if ($method === 'POST')
 
 if ($path === '/api/apps')
     json_out($apps->View(!empty($_GET['fresh'])));
+
+if ($path === '/api/sizes')
+    json_out(['sizes' => $apps->Sizes()]);
 
 if ($path === '/api/storage')
 {

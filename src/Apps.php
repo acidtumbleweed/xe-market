@@ -317,6 +317,32 @@ final class Apps
     }
 
     /** A listed app's versions for the page: each with whether it's the one installed. */
+    /**
+     * Download sizes for this computer of listed apps whose listing gives none: the listed version's file in its
+     * GitHub release (Market::Versions, cached FRESH). id => bytes; an app GitHub won't tell about is left out.
+     */
+    public function Sizes(): array
+    {
+        $arch = Market::Arch();
+        $out = [];
+        foreach ($this->market->Apps() as $id => $a)
+        {
+            if (($a['downloads'][$arch]['size'] ?? 0) > 0 || !isset($a['downloads'][$arch]))
+                continue;
+            $versions = $this->market->Versions($a)['versions'];
+            $v = null;
+            foreach ($versions as $x)
+                if ($a['version'] !== '' ? $x['version'] === $a['version'] : empty($x['prerelease']))
+                {
+                    $v = $x;
+                    break;
+                }
+            if (($size = $v['downloads'][$arch]['size'] ?? 0) > 0)
+                $out[$id] = $size;
+        }
+        return $out;
+    }
+
     public function Versions(string $id, bool $fresh = false): array
     {
         $a = $this->market->Apps()[$id] ?? null;

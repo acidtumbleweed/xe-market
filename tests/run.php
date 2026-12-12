@@ -421,6 +421,7 @@ test('Versions: read from GitHub releases; going back installs a chosen one (che
     [$apps, $settings] = apps_for("$tmp/rbm");
     same('1.2.0', $apps->Install('com.example.rb')['version']);
 
+    same(['com.example.rb' => 123], $apps->Sizes(), 'its download size, from the listed version\'s release');
     $v = $apps->Versions('com.example.rb');
     same(['1.2.0', '1.1.0', '1.0.1', '1.0.0'], array_column($v['versions'], 'version'), 'no drafts, newest first');
     same([true, false, false, false], array_column($v['versions'], 'here'));

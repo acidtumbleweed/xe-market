@@ -43,7 +43,7 @@ components/ → build/ by `composer build`), plain JS in public/js/market.js, se
   (Uninstall); `Installed` reads `kind`/`command` and, with no .desktop, the name from the file's manifest; `Open`
   refuses them (the page shows Copy command). Listing `kind` is only for the card before install.
 - **Space** = `Storage::Of` (an installed app's file + <cache>/<id>/versions (the copy it runs from) + the rest of its cache +
-  <data>/<id>; read only, `MAX_FILES`), GET /api/storage[?id=]; cards show a listing's download `size` before install.
+  <data>/<id>; read only, `MAX_FILES`), GET /api/storage[?id=]; cards show the download size before install (a listing's `size`, else `Apps::Sizes` from its GitHub release via `Market::Versions`, GET /api/sizes, fetched after the page is up).
 - **HTTP** = `Http` (https only, redirects followed; tests set `Http::$transport`). Installs are one long POST
   (`ignore_user_abort`, no time limit) while the page polls GET /api/progress (<cache>/progress/<sha1 id>.json).
 - POSTs need header `X-Xe-Market: 1` and a local Host. The page has a CSP (self only).

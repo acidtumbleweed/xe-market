@@ -34,6 +34,8 @@ It offers to add itself to your applications.
 - **What's new**: each version says what changed (its listing's `changes`, or its GitHub release notes). With an
   update waiting, an app's details show every version between yours and the new one, so the fixes along the way show
   too; Versions has each one's changes.
+- **Space**: a card shows the download size (when its list gives one); an installed app's details show the room it
+  takes (its file, the copy it runs from, its cache, what it saved), and Installed shows the total.
 - **What apps need**: an app can need the `phpxe-desktop` command at some version and other apps (phpxe-desktop's
   manifest `requires`). Before an install xe-market works out what has to come first and asks once: updating
   phpxe-desktop (its own `update`), or, when your other apps need the version you have, downloading the one this app

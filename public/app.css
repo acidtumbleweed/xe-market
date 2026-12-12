@@ -152,3 +152,11 @@ input:focus-visible, button:focus-visible, .card:focus-visible { outline: 2px so
 .viewer-caption { position: absolute; left: 0; right: 0; bottom: 18px; text-align: center; color: #fff; padding: 0 16px; }
 .viewer-caption .muted { color: #c9cdd3; margin-left: 6px; }
 @media (max-width: 760px) { .viewer-box { padding: 44px 8px 64px; } .viewer-box .nav { width: 36px; } }
+
+/* Space an installed app uses. */
+.storage { margin: 14px 0; }
+.storage h4 { margin: 0 0 6px; font-size: 14px; }
+.storage-bar { display: flex; height: 10px; border-radius: 5px; overflow: hidden; background: var(--raise); margin-bottom: 8px; }
+.storage-bar .seg { min-width: 3px; }
+.dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; vertical-align: baseline; }
+.seg0 { background: var(--accent); } .seg1 { background: #6f8fe0; } .seg2 { background: var(--warn); } .seg3 { background: var(--good); }

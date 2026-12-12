@@ -92,7 +92,7 @@ function card(app) {
     h('div', { class: 'card-head' }, icon(app),
       h('div', { class: 'card-title' }, h('h3', {}, app.name), h('span', { class: 'muted' }, app.publisher || app.source || (app.installed ? 'Installed here' : '')))),
     h('p', { class: 'summary' }, app.summary || app.description || ''),
-    h('div', { class: 'card-foot' }, status(app), app.kind === 'console' ? h('span', { class: 'tag', title: 'Runs in a terminal' }, 'Command-line') : null,
+    h('div', { class: 'card-foot' }, status(app), !app.installed && app.size ? h('span', { class: 'muted small', title: 'Download size' }, size(app.size)) : null, app.kind === 'console' ? h('span', { class: 'tag', title: 'Runs in a terminal' }, 'Command-line') : null,
       h('span', { class: 'spacer' }), buttons(app)));
 }
 
@@ -122,6 +122,7 @@ function render() {
     if (state.tab !== tab) continue;
     const apps = d.apps.filter(visible);
     if (tab === 'installed') apps.sort((a, b) => hasUpdate(b) - hasUpdate(a) || a.name.localeCompare(b.name));
+    if (tab === 'installed') api('/api/storage').then((r) => { $('[data-storage-total]').textContent = r.total ? `They take ${size(r.total)} in all (files, the copies they run from, caches and data).` : ''; }).catch(() => {});
     grid.replaceChildren(...(apps.length ? apps.map(card) : [h('p', { class: 'muted empty' },
       state.query ? 'Nothing matches that.' : tab === 'installed' ? 'No phpxe-desktop apps are installed yet.' : 'The sources list no apps (see Sources).')]));
   }
@@ -186,10 +187,30 @@ function details(app) {
     gallery(app),
     app.description ? h('p', { class: 'description' }, app.description) : null,
     h('dl', { class: 'facts' }, facts.flatMap(([k, v]) => [h('dt', {}, k), h('dd', {}, v)])),
+    app.installed ? storageBox(app) : (app.size ? h('p', { class: 'muted small' }, `Takes about ${size(app.size)} to download and about ${size(app.size * 2)} once installed (its file plus the copy it runs from), plus whatever it saves.`) : null),
     links.length ? h('p', { class: 'links' }, links.map(([k, u]) => h('a', { href: u, target: '_blank', rel: 'noopener' }, k))) : null,
     app.categories.length ? h('p', {}, app.categories.map((c) => h('span', { class: 'tag' }, c))) : null,
     app.listed && (app.state === 'available' || app.installed) && !app.installed?.system ? versionsBox(app) : null));
   pane.hidden = false;
+}
+
+// The room an installed app takes: its file, the copy it runs from, its cache and what it saved.
+function storageBox(app) {
+  const box = h('div', { class: 'storage' }, h('h4', {}, 'Space it uses'), h('p', { class: 'muted small' }, 'Measuring…'));
+  api(`/api/storage?id=${encodeURIComponent(app.id)}`).then((r) => {
+    const s = r.apps[app.id];
+    if (!s) { box.remove(); return; }
+    const parts = [['Its file', s.file], ['The copy it runs from', s.unpacked], ['Cache', s.cache], ['What it saved (data)', s.data]];
+    box.replaceChildren(box.firstChild,
+      h('div', { class: 'storage-bar', role: 'img', 'aria-label': `${size(s.total)} in all` }, ...parts.map(([k, b], i) => [k, b, i]).filter(([, b]) => b).map(([k, b, i]) => {
+        const e = h('span', { class: `seg seg${i}`, title: `${k}: ${size(b)}` });
+        e.style.flexGrow = String(b);
+        return e;
+      })),
+      h('dl', { class: 'facts' }, ...parts.flatMap(([k, b], i) => [h('dt', {}, h('span', { class: `dot seg${i}` }), k), h('dd', {}, size(b) || 'nothing')]),
+        h('dt', {}, h('b', {}, 'In all')), h('dd', {}, h('b', {}, size(s.total)))));
+  }).catch(() => box.remove());
+  return box;
 }
 
 // Screenshots: one big picture and a strip to choose another; a click on the big one opens the viewer. Pictures that

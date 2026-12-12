@@ -5,6 +5,7 @@
  *
  *   GET  /                    the page (Discover, Installed, Sources; drawn by js/market.js)
  *   GET  /api/apps[?fresh=1]  every listed app with what's installed, and the sources
+ *   GET  /api/storage[?id=]    room installed apps take (file, unpacked copy, cache, data)
  *   GET  /api/versions?id=    a listed app's versions (to go back to an older one), each with its changes and needs
  *   GET  /api/plan?id=[&version=]  what installing it would fetch first (Needs::Plan)
  *   GET  /api/progress?id=    how an install is going
@@ -101,6 +102,17 @@ if ($method === 'POST')
 
 if ($path === '/api/apps')
     json_out($apps->View(!empty($_GET['fresh'])));
+
+if ($path === '/api/storage')
+{
+    // One app (?id=) or every installed one, with the total.
+    $installed = new XeMarket\Installed();
+    $list = isset($_GET['id']) ? array_filter([$installed->Find((string)$_GET['id'])]) : $installed->All();
+    $out = [];
+    foreach ($list as $a)
+        $out[$a['id']] = XeMarket\Storage::Of($a);
+    json_out(['apps' => $out, 'total' => array_sum(array_column($out, 'total'))]);
+}
 
 if ($path === '/api/versions')
 {

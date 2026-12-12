@@ -9,6 +9,7 @@
 use XeMarket\Apps;
 use XeMarket\Command;
 use XeMarket\Http;
+use XeMarket\Storage;
 use XeMarket\Installed;
 use XeMarket\Market;
 use XeMarket\NeedsException;
@@ -730,6 +731,28 @@ test('Installed: lists apps installed by hand too; one whose file is gone is sti
     ok(str_contains($apps->Uninstall('com.example.hand'), 'missing'), 'removed by its record');
     ok(!is_file($desktop) && !is_dir($dir), 'its files are gone');
     Http::$transport = null;
+});
+
+test('Storage: an app\'s file, the copy it runs from, its cache and its data', function () use ($tmp) {
+    $d = "$tmp/storage";
+    @mkdir("$d/cache/com.example.s/versions/abc", 0777, true);
+    @mkdir("$d/cache/com.example.s/webview", 0777, true);
+    @mkdir("$d/data/com.example.s", 0777, true);
+    file_put_contents("$d/app", str_repeat('a', 1000));
+    file_put_contents("$d/cache/com.example.s/versions/abc/x", str_repeat('b', 300));
+    file_put_contents("$d/cache/com.example.s/webview/y", str_repeat('c', 50));
+    file_put_contents("$d/data/com.example.s/z", str_repeat('d', 7));
+    Storage::$cacheRoot = "$d/cache";
+    Storage::$dataRoot = "$d/data";
+    try
+    {
+        same(['file' => 1000, 'unpacked' => 300, 'cache' => 50, 'data' => 7, 'total' => 1357], Storage::Of(['id' => 'com.example.s', 'file' => "$d/app"]));
+        same(['file' => 0, 'unpacked' => 0, 'cache' => 0, 'data' => 0, 'total' => 0], Storage::Of(['id' => 'com.example.none', 'file' => "$d/missing"]));
+    }
+    finally
+    {
+        Storage::$cacheRoot = Storage::$dataRoot = null;
+    }
 });
 
 test('Icons: only real images are kept', function () {

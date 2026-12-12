@@ -367,7 +367,9 @@ async function planOk(app, version) {
   }
   if (!plan.steps.length) return true;
   const lines = plan.steps.map((s) => s.what === 'command'
-    ? `• Update phpxe-desktop (${s.have} here; it needs ${s.need})`
+    ? (s.action === 'keep'
+      ? `• Download phpxe-desktop ${s.to} and keep it beside ${s.have} (your other apps keep ${s.have}; ${app.name} needs ${s.need})`
+      : `• Update phpxe-desktop to ${s.to === 'newest' ? 'its newest release' : s.to} (${s.have} here; it needs ${s.need})`)
     : `• ${ACTIONS[s.action][0].toUpperCase()}${ACTIONS[s.action].slice(1)} ${s.name} ${s.to}${s.have ? ` (${s.have} here)` : ''}, for ${s.for}`);
   return confirm(`${app.name} ${plan.app.version} needs more first. xe-market will:\n\n${lines.join('\n')}\n\nEach is checked like any install. Go ahead?`);
 }

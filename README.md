@@ -36,7 +36,9 @@ It offers to add itself to your applications.
   too; Versions has each one's changes.
 - **What apps need**: an app can need the `phpxe-desktop` command at some version and other apps (phpxe-desktop's
   manifest `requires`). Before an install xe-market works out what has to come first and asks once: updating
-  phpxe-desktop (its own `update`), installing a needed app, or moving one to a version that fits. phpxe-desktop keeps
+  phpxe-desktop (its own `update`), or, when your other apps need the version you have, downloading the one this app
+  needs and keeping it beside it (`~/.local/share/phpxe-desktop/versions`: the app runs with it, the others keep theirs;
+  the phpxe library needs nothing, every app carries its own), installing a needed app, or moving one to a version that fits. phpxe-desktop keeps
   one copy of each app, so a needed app goes to the newest version that fits **every** installed app needing it, which
   can be an older one (it's then kept there, and newer versions those apps can't use are shown, not offered). A version
   whose needs can't be met together with what's installed is refused before anything is downloaded. The downloaded

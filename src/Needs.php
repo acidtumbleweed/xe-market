@@ -98,7 +98,7 @@ final class Needs
         $out = [];
         foreach ($requires as $name => $range)
         {
-            $have = $name === Market::COMMAND ? $this->command->Version() : ($this->installed->Find($name)['version'] ?? null);
+            $have = $name === Market::COMMAND ? ($this->command->Serving($range) ?? $this->command->Version()) : ($this->installed->Find($name)['version'] ?? null);
             if ($have === null || !Range::Allows($have, $range))
                 $out[$name] = ['need' => $range, 'have' => $have];
         }
@@ -133,6 +133,25 @@ final class Needs
         }
         if (Range::AllowsAll($have, $all))
             return $step;
+        // A version kept beside it already serves this app: nothing to do.
+        foreach (array_keys($this->command->Kept()) as $k)
+            if (Range::AllowsAll($k, $ranges))
+                return ['have' => $k] + $step;
+        // Apps that use the shared command now must keep working with it: when the release this app needs can't serve
+        // them too, that version is kept beside it instead (each app gets a version it was made for).
+        $releases = $this->command->Releases();
+        if ($releases)
+        {
+            $users = array_values(array_filter($all, fn($r) => Range::Allows($have, $r)));
+            foreach ($releases as $v)
+                if (Range::AllowsAll($v, $ranges) && Range::AllowsAll($v, $users) && Range::Compare($v, $have) > 0)
+                    return ['action' => 'update', 'to' => $v] + $step;
+            foreach ($releases as $v)
+                if (Range::AllowsAll($v, $ranges))
+                    return ['action' => 'keep', 'to' => $v] + $step;
+            $problems[] = 'No release of phpxe-desktop fits ' . $step['need'] . '.';
+            return $step;
+        }
         // `update` gets the newest release, whose version isn't known until then: Apps::InstallWithNeeds checks every
         // range again afterwards and stops when one isn't met.
         $step['action'] = 'update';

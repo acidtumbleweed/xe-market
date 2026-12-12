@@ -620,11 +620,35 @@ test('Needs: the command and needed apps come first, at versions every app can u
         $apps->Uninstall('com.example.agent', false, true);
         same(null, (new Installed())->Find('com.example.agent'));
         $apps->Uninstall('com.example.main');
+
+        // Another version of the command, kept beside the shared one when the shared one must stay for others.
+        Command::$version = '0.6.0';
+        Command::$releases = ['0.6.0', '0.5.6', '0.4.9'];
+        Command::$store = "$tmp/kept";
+        $kept = [];
+        Proc::$runner = function (array $argv) use (&$kept, $tmp) {
+            same(['/usr/local/bin/phpxe-desktop', 'update', '--version', 'v0.5.6', '--keep'], $argv);
+            @mkdir("$tmp/kept/0.5.6", 0777, true);
+            file_put_contents("$tmp/kept/0.5.6/phpxe-desktop", "#!/bin/sh\n");
+            chmod("$tmp/kept/0.5.6/phpxe-desktop", 0755);
+            $kept[] = '0.5.6';
+            return ['code' => 0, 'out' => 'Kept'];
+        };
+        $plan = $apps->Needs()->Plan('com.example.old');
+        same([['command', 'keep', '0.5.6']], array_map(fn($s) => [$s['what'], $s['action'], $s['to']], $plan['steps']), 'the newest that fits, kept beside 0.6.0');
+        // Nothing installed needs 0.6 now, so carrying it out keeps 0.5.6, and the next plan finds it there.
+        $apps->Needs()->Command()->Keep('0.5.6');
+        same(['0.5.6'], $kept);
+        same(['0.5.6'], array_keys($apps->Needs()->Command()->Kept()));
+        same('0.5.6', $apps->Needs()->Command()->Serving('<0.6'));
+        same([], array_values(array_filter($apps->Needs()->Plan('com.example.old')['steps'], fn($s) => $s['action'] !== null)), 'already served');
+        same([], $apps->Needs()->Unmet(['phpxe-desktop' => '<0.6']));
     }
     finally
     {
         Proc::$runner = null;
         Command::$path = Command::$version = null;
+        Command::$releases = Command::$store = null;
     }
 });
 

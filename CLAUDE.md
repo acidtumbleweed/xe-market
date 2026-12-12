@@ -11,7 +11,7 @@ components/ → build/ by `composer build`), plain JS in public/js/market.js, se
   listing dropped). `Trust()` = the listing's keys, only by the person. Keep the order and every refusal a test.
 - **Needs** (`Needs`, `Command`, `Range`, `NeedsException`): apps' `requires` (phpxe-desktop manifest; listing
   `requires` per version, `Market::Requires`; installed ones from installed.json, else the file's manifest:
-  `Installed::Requires/NeededBy`). `Needs::Plan` = steps (the command first: `Command::Update` = `phpxe-desktop update`;
+  `Installed::Requires/NeededBy`). `Needs::Plan` = steps (the command first: `Command::Update` = `phpxe-desktop update [--version]`, or `keep` = `Command::Keep` (`update --version v<x> --keep`) when the release this app needs can't serve the apps using the shared one; kept copies (`Kept`, `Serving`) count as met; `Releases()` from GitHub, unknown = update newest;
   then apps deepest first, each at the newest signed, non-prerelease version fitting EVERY installed app needing it, held
   when not the newest) + problems (any = refused before anything downloads). `Apps::InstallWithNeeds` runs a plan, then
   `Install`, which refuses a version breaking an installed app that needs it and throws NeedsException `unmet` when the

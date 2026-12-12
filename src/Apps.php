@@ -264,9 +264,11 @@ final class Apps
     private function Fetch(array $step, string $for): array
     {
         $this->Progress($for, 'needs', 0, 0, "{$step['name']} " . ($step['to'] === 'newest' ? '' : $step['to']));
+        if ($step['what'] === 'command' && $step['action'] === 'keep')
+            return ['phpxe-desktop ' . $step['to'] . ' (kept beside ' . ($step['have'] ?? 'it') . ')', $this->Needs()->Command()->Keep($step['to'])];
         if ($step['what'] === 'command')
         {
-            $v = $this->Needs()->Command()->Update();
+            $v = $this->Needs()->Command()->Update($step['to'] === 'newest' ? null : $step['to']);
             // Its newest release has to fit what this app and the installed ones need.
             $ranges = array_filter(array_map('trim', explode(',', $step['need'])));
             foreach ($this->installed->NeededBy(Market::COMMAND, $for) as $d)

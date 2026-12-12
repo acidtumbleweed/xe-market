@@ -11,12 +11,13 @@
   --accent-text: #08201c;
   --good: #5fcf8a;
   --bad: #ff8070;
+  --warn: #f0b03a; --on-warn: #2a1c00; --on-good: #06210f;
   color-scheme: dark;
 }
 @media (prefers-color-scheme: light) {
   :root {
     --bg: #f4f5f7; --panel: #ffffff; --raise: #eef0f3; --line: #d6dae0; --text: #1c1f24; --muted: #5d6570;
-    --accent: #1f8f7d; --accent-text: #ffffff; --good: #1d8a4a; --bad: #c5392a;
+    --accent: #1f8f7d; --accent-text: #ffffff; --good: #1d8a4a; --bad: #c5392a; --warn: #b86e00; --on-warn: #ffffff; --on-good: #ffffff;
     color-scheme: light;
   }
 }
@@ -39,6 +40,10 @@ button:hover:not(:disabled) { border-color: var(--muted); }
 button:disabled { opacity: 0.45; cursor: default; }
 button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); font-weight: 600; }
 button.danger { color: var(--bad); }
+/* What a button does, by colour: open = green, install = the accent, update = amber, so a waiting update stands out. */
+button.open { background: var(--good); border-color: var(--good); color: var(--on-good); font-weight: 600; }
+button.install { background: var(--accent); border-color: var(--accent); color: var(--accent-text); font-weight: 600; }
+button.update { background: var(--warn); border-color: var(--warn); color: var(--on-warn); font-weight: 600; }
 input:focus-visible, button:focus-visible, .card:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
 .app { display: flex; flex-direction: column; height: 100%; }
@@ -119,6 +124,8 @@ input:focus-visible, button:focus-visible, .card:focus-visible { outline: 2px so
 .version:last-child { border-bottom: 0; }
 .version-needs, .version-changes { flex-basis: 100%; }
 .whats-new summary, .version-changes summary { cursor: pointer; }
+.whats-new .version-changes { margin: 6px 0; }
+.tag.warn { color: var(--warn); border-color: currentColor; }
 .whats-new { border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; background: var(--raise); }
 .changes h4 { margin: 10px 0 4px; font-size: 14px; }
 .changes-text { margin: 4px 0; white-space: pre-line; overflow-wrap: anywhere; }

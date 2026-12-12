@@ -56,7 +56,7 @@ function hasUpdate(app) {
 function status(app) {
   if (app.installed?.system) return h('span', { class: 'tag' }, 'For everyone');
   if (app.held) return h('span', { class: 'tag', title: 'You went back to this version: no updates are offered until you let it update.' }, `Kept at ${app.held}`);
-  if (hasUpdate(app)) return h('span', { class: 'tag accent' }, 'Update');
+  if (hasUpdate(app)) return h('span', { class: 'tag warn' }, 'Update waiting');
   if (app.installed && app.builtin) return h('span', { class: 'tag good', title: 'It comes with phpxe-desktop: updated here, never removed' }, 'Comes with phpxe-desktop');
   if (app.installed) return h('span', { class: 'tag good' }, 'Installed');
   if (app.state === 'unsigned') return h('span', { class: 'tag bad' }, 'Not signed');
@@ -74,14 +74,14 @@ function buttons(app, big = false) {
   if (busy) return [h('div', { class: 'progress', 'data-progress': app.id }, h('div', { class: 'progress-bar' }), h('span', {}, 'Starting…'))];
   if (app.installed?.present && app.installed.kind === 'console') {
     // A command-line app has no window to open: it's a command for the terminal.
-    out.push(h('button', { type: 'button', class: hasUpdate(app) ? '' : 'primary', disabled: state.checking, title: state.checking ? CHECKING : `Run ${app.installed.command} in a terminal`, onclick: () => copyCommand(app) }, 'Copy command'));
-  } else if (app.installed?.present) out.push(h('button', { type: 'button', class: hasUpdate(app) ? '' : 'primary', disabled: state.checking, title: state.checking ? CHECKING : null, onclick: () => open(app) }, 'Open'));
+    out.push(h('button', { type: 'button', class: 'open', disabled: state.checking, title: state.checking ? CHECKING : `Run ${app.installed.command} in a terminal`, onclick: () => copyCommand(app) }, 'Copy command'));
+  } else if (app.installed?.present) out.push(h('button', { type: 'button', class: 'open', disabled: state.checking, title: state.checking ? CHECKING : null, onclick: () => open(app) }, 'Open'));
   if (app.listed && app.state === 'available' && !app.installed?.system) {
-    if (!app.installed) out.push(h('button', { type: 'button', class: 'primary', onclick: () => install(app) }, 'Install'));
-    else if (hasUpdate(app)) out.push(h('button', { type: 'button', class: 'primary', onclick: () => install(app) }, 'Update'));
+    if (!app.installed) out.push(h('button', { type: 'button', class: 'install', onclick: () => install(app) }, 'Install'));
+    else if (hasUpdate(app)) out.push(h('button', { type: 'button', class: 'update', onclick: () => install(app) }, 'Update'));
     else if (big) out.push(h('button', { type: 'button', onclick: () => install(app) }, 'Reinstall'));
   }
-  if (app.held && big && !app.installed?.system) out.push(h('button', { type: 'button', onclick: () => unhold(app) }, 'Let it update'));
+  if (app.held && big && !app.installed?.system) out.push(h('button', { type: 'button', class: 'update', onclick: () => unhold(app) }, 'Let it update'));
   if (app.state === 'key_changed' && big) out.push(h('button', { type: 'button', class: 'danger', onclick: () => trust(app) }, 'Trust the new keys…'));
   if (app.installed && !app.installed.system && !app.builtin && big) out.push(h('button', { type: 'button', class: 'danger', onclick: () => uninstall(app) }, 'Uninstall…'));
   return out;
@@ -188,7 +188,7 @@ function details(app) {
     h('dl', { class: 'facts' }, facts.flatMap(([k, v]) => [h('dt', {}, k), h('dd', {}, v)])),
     links.length ? h('p', { class: 'links' }, links.map(([k, u]) => h('a', { href: u, target: '_blank', rel: 'noopener' }, k))) : null,
     app.categories.length ? h('p', {}, app.categories.map((c) => h('span', { class: 'tag' }, c))) : null,
-    app.listed && app.state === 'available' && !app.installed?.system ? versionsBox(app) : null));
+    app.listed && (app.state === 'available' || app.installed) && !app.installed?.system ? versionsBox(app) : null));
   pane.hidden = false;
 }
 
@@ -277,10 +277,17 @@ function whatsNew(app) {
   const box = h('details', { class: 'whats-new', open: true }, h('summary', {}, `What's new since ${app.installed.version}`), h('p', { class: 'muted small' }, 'Reading its versions…'));
   api(`/api/versions?id=${encodeURIComponent(app.id)}`).then((r) => {
     const newer = r.versions.filter((v) => cmp(v.version, app.installed.version) > 0 && (!app.version || cmp(v.version, app.version) <= 0) && !v.prerelease);
-    const blocks = newer.filter((v) => v.changes).map((v) => changesBlock(`${v.version}${v.published ? ` · ${v.published}` : ''}`, v.changes));
+    const blocks = newer.sort((a, b) => cmp(b.version, a.version)).map((v, i) => versionChanges(v, i === 0));
     box.replaceChildren(box.firstChild, ...(blocks.length ? blocks : [h('p', { class: 'muted small' }, app.changes || 'Its publisher didn\'t say what changed.')]));
   }).catch(() => box.replaceChildren(box.firstChild, app.changes ? changesBlock('', app.changes) : h('p', { class: 'muted small' }, 'Its versions couldn\'t be read.')));
   return box;
+}
+
+// One version's changes, opened by clicking it (a patch with no notes says so).
+function versionChanges(v, open = false) {
+  return h('details', { class: 'version-changes', open },
+    h('summary', {}, h('b', {}, v.version), v.published ? h('span', { class: 'muted small' }, ` · ${v.published}`) : null, v.changes ? null : h('span', { class: 'muted small' }, ' · no notes')),
+    h('p', { class: 'changes-text' + (v.changes ? '' : ' muted small') }, v.changes || 'Its publisher didn\'t say what changed in this version.'));
 }
 
 // Older versions, to go back to one: the same checks as any install, and it's kept there until "Let it update".
@@ -304,7 +311,8 @@ function versionsBox(app) {
           : v.here ? null
           : h('button', { type: 'button', onclick: () => installVersion(app, v.version) }, app.installed && cmp(v.version, app.installed.version) < 0 ? 'Go back to this' : 'Install this'),
         v.requires && Object.keys(v.requires).length ? h('div', { class: 'muted small version-needs' }, `Needs ${needsText(v.requires)}`) : null,
-        v.changes ? h('details', { class: 'version-changes' }, h('summary', { class: 'small' }, 'Changes'), changesBlock('', v.changes)) : null));
+        h('details', { class: 'version-changes' }, h('summary', { class: 'small' }, v.changes ? 'What changed' : 'What changed (no notes)'),
+          h('p', { class: 'changes-text' + (v.changes ? '' : ' muted small') }, v.changes || 'Its publisher didn\'t say what changed in this version.'))));
       box.replaceChildren(...[box.firstChild,
         r.error ? h('p', { class: 'muted small' }, r.error) : null,
         rows.length ? h('ul', { class: 'version-list' }, rows) : (r.error ? null : h('p', { class: 'muted small' }, 'No versions found.')),

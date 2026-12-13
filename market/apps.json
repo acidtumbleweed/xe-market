@@ -435,6 +435,10 @@
             },
             "screenshots": [
                 {
+                    "url": "https://raw.githubusercontent.com/acidtumbleweed/xe-shader/main/docs/screenshots/scene-fantasy.jpg",
+                    "caption": "Skyrealm: a castle in the sky, with fractals, crystal and a rainbow"
+                },
+                {
                     "url": "https://raw.githubusercontent.com/acidtumbleweed/xe-shader/main/docs/screenshots/scene-retro.jpg",
                     "caption": "Retro 3D: glass, chrome and a rainbow over the sea"
                 },

@@ -406,6 +406,51 @@
                     "caption": "Today's page in the dark"
                 }
             ]
+        },
+        {
+            "id": "com.acidtumbleweed.xeshader",
+            "name": "xe-shader",
+            "summary": "A shader playground and scene studio: GLSL, ray-marched worlds, stills and video.",
+            "description": "Write vertex and fragment shaders and watch them run, or build ray-marched scenes in a visual editor: terrain, water, glass, ice, 3D and 2D fractals, skies with stars and rainbows, and looks from retro 3D to modern studio. Fly the camera, move, rotate and scale objects with gizmos, and render high-quality stills and MP4 videos. With xe-agent, describe a scene and Claude writes it.",
+            "publisher": "acidtumbleweed",
+            "keys": [
+                "a691a0359ebc16447cc4d515aaae7cdacd975dac9879ca2dcb6aca55b680cb65",
+                "262f6be98880bbfe4cb7989ef591baaf91a5d389d44825935d228fd8b6aaec9b"
+            ],
+            "homepage": "https://github.com/acidtumbleweed/xe-shader",
+            "repository": "https://github.com/acidtumbleweed/xe-shader",
+            "icon": "https://raw.githubusercontent.com/acidtumbleweed/xe-shader/main/icon.png",
+            "license": "MIT",
+            "categories": [
+                "Graphics",
+                "Development"
+            ],
+            "downloads": {
+                "x86_64": {
+                    "url": "https://github.com/acidtumbleweed/xe-shader/releases/latest/download/xe-shader-linux-x86_64"
+                },
+                "aarch64": {
+                    "url": "https://github.com/acidtumbleweed/xe-shader/releases/latest/download/xe-shader-linux-aarch64"
+                }
+            },
+            "screenshots": [
+                {
+                    "url": "https://raw.githubusercontent.com/acidtumbleweed/xe-shader/main/docs/screenshots/scene-retro.jpg",
+                    "caption": "Retro 3D: glass, chrome and a rainbow over the sea"
+                },
+                {
+                    "url": "https://raw.githubusercontent.com/acidtumbleweed/xe-shader/main/docs/screenshots/scene-ice.jpg",
+                    "caption": "An ice castle on the cliffs"
+                },
+                {
+                    "url": "https://raw.githubusercontent.com/acidtumbleweed/xe-shader/main/docs/screenshots/scene-lake.jpg",
+                    "caption": "Terrain and water"
+                },
+                {
+                    "url": "https://raw.githubusercontent.com/acidtumbleweed/xe-shader/main/docs/screenshots/scene-studio.jpg",
+                    "caption": "A modern studio look"
+                }
+            ]
         }
     ]
 }

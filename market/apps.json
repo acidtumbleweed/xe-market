@@ -467,6 +467,47 @@
                     "caption": "A modern studio look"
                 }
             ]
+        },
+        {
+            "id": "com.acidtumbleweed.xecron",
+            "name": "xe-cron",
+            "summary": "Runs the scheduled jobs of the apps and sites you work on, while your computer is on or when you click Run now.",
+            "description": "For developers. A project lists its jobs in an xe-cron.json (a command and \"every\": \"5m\", a cron line, or by hand only). Projects you have open in xe-developer show up under Dev by themselves; add live copies and other folders under Live. Nothing runs until you approve a project's jobs, and a changed command needs approving again. Each run keeps its output and exit code; jobs over their timeout are stopped; Pause all stops every schedule. Commands run as you, in the project's folder, with your computer's PHP, never through a shell. Starts at sign-in only if you turn that on; it then sits in the tray.",
+            "publisher": "acidtumbleweed",
+            "keys": [
+                "a691a0359ebc16447cc4d515aaae7cdacd975dac9879ca2dcb6aca55b680cb65",
+                "262f6be98880bbfe4cb7989ef591baaf91a5d389d44825935d228fd8b6aaec9b"
+            ],
+            "homepage": "https://github.com/acidtumbleweed/xe-cron",
+            "repository": "https://github.com/acidtumbleweed/xe-cron",
+            "icon": "https://raw.githubusercontent.com/acidtumbleweed/xe-cron/main/icon.png",
+            "license": "MIT",
+            "categories": [
+                "Development",
+                "Utility"
+            ],
+            "downloads": {
+                "x86_64": {
+                    "url": "https://github.com/acidtumbleweed/xe-cron/releases/latest/download/xe-cron-linux-x86_64"
+                },
+                "aarch64": {
+                    "url": "https://github.com/acidtumbleweed/xe-cron/releases/latest/download/xe-cron-linux-aarch64"
+                }
+            },
+            "screenshots": [
+                {
+                    "url": "https://raw.githubusercontent.com/acidtumbleweed/xe-cron/main/docs/screenshots/jobs.png",
+                    "caption": "Your projects' jobs, Dev and Live"
+                },
+                {
+                    "url": "https://raw.githubusercontent.com/acidtumbleweed/xe-cron/main/docs/screenshots/log.png",
+                    "caption": "Every run's output"
+                },
+                {
+                    "url": "https://raw.githubusercontent.com/acidtumbleweed/xe-cron/main/docs/screenshots/jobs-dark.png",
+                    "caption": "In the dark"
+                }
+            ]
         }
     ]
 }

@@ -122,7 +122,7 @@ function render() {
     if (state.tab !== tab) continue;
     const apps = d.apps.filter(visible);
     if (tab === 'installed') apps.sort((a, b) => hasUpdate(b) - hasUpdate(a) || a.name.localeCompare(b.name));
-    if (tab === 'installed') api('/api/storage').then((r) => { $('[data-storage-total]').textContent = r.total ? `They take ${size(r.total)} in all (files, the copies they run from, caches and data).` : ''; }).catch(() => {});
+    if (tab === 'installed') api('/api/storage').then((r) => { $('[data-storage-total]').textContent = r.total ? `They take ${size(r.total)} in all (files, the copies they run from, caches, data, and each shared PHP once).` : ''; }).catch(() => {});
     grid.replaceChildren(...(apps.length ? apps.map(card) : [h('p', { class: 'muted empty' },
       state.query ? 'Nothing matches that.' : tab === 'installed' ? 'No phpxe-desktop apps are installed yet.' : 'The sources list no apps (see Sources).')]));
   }
@@ -187,11 +187,17 @@ function details(app) {
     gallery(app),
     app.description ? h('p', { class: 'description' }, app.description) : null,
     h('dl', { class: 'facts' }, facts.flatMap(([k, v]) => [h('dt', {}, k), h('dd', {}, v)])),
-    app.installed ? storageBox(app) : (app.size ? h('p', { class: 'muted small' }, `Takes about ${size(app.size)} to download and about ${size(app.size * 2)} once installed (its file plus the copy it runs from), plus whatever it saves.`) : null),
+    app.installed ? storageBox(app) : (app.size ? h('p', { class: 'muted small' }, `Takes about ${size(app.size)} to download. Installed, it keeps its file and a small unpacked copy; the PHP it runs with is unpacked once and shared with other apps built with the same one. Plus whatever it saves.`) : null),
     links.length ? h('p', { class: 'links' }, links.map(([k, u]) => h('a', { href: u, target: '_blank', rel: 'noopener' }, k))) : null,
     app.categories.length ? h('p', {}, app.categories.map((c) => h('span', { class: 'tag' }, c))) : null,
     app.listed && (app.state === 'available' || app.installed) && !app.installed?.system ? versionsBox(app) : null));
   pane.hidden = false;
+}
+
+// The shared PHP an app runs with: not counted in its own total, since other apps may use the same copy.
+function phpNote(s, shared, id) {
+  const others = (shared?.apps || []).filter((x) => x !== id).length;
+  return `Plus its PHP, ${size(s.php)}, unpacked once for every app built with the same one${others ? ` (shared with ${others} other app${others === 1 ? '' : 's'} here)` : ''}.`;
 }
 
 // The room an installed app takes: its file, the copy it runs from, its cache and what it saved.
@@ -208,7 +214,8 @@ function storageBox(app) {
         return e;
       })),
       h('dl', { class: 'facts' }, ...parts.flatMap(([k, b], i) => [h('dt', {}, h('span', { class: `dot seg${i}` }), k), h('dd', {}, size(b) || 'nothing')]),
-        h('dt', {}, h('b', {}, 'In all')), h('dd', {}, h('b', {}, size(s.total)))));
+        h('dt', {}, h('b', {}, 'In all')), h('dd', {}, h('b', {}, size(s.total)))),
+      s.php ? h('p', { class: 'muted small' }, phpNote(s, r.shared?.[s.phpId], app.id)) : null);
   }).catch(() => box.remove());
   return box;
 }

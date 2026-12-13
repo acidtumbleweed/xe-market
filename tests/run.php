@@ -747,8 +747,20 @@ test('Storage: an app\'s file, the copy it runs from, its cache and its data', f
     Storage::$dataRoot = "$d/data";
     try
     {
-        same(['file' => 1000, 'unpacked' => 300, 'cache' => 50, 'data' => 7, 'total' => 1357], Storage::Of(['id' => 'com.example.s', 'file' => "$d/app"]));
-        same(['file' => 0, 'unpacked' => 0, 'cache' => 0, 'data' => 0, 'total' => 0], Storage::Of(['id' => 'com.example.none', 'file' => "$d/missing"]));
+        same(['file' => 1000, 'unpacked' => 300, 'cache' => 50, 'data' => 7, 'total' => 1357, 'php' => 0, 'phpId' => null], Storage::Of(['id' => 'com.example.s', 'file' => "$d/app"]));
+        same(['file' => 0, 'unpacked' => 0, 'cache' => 0, 'data' => 0, 'total' => 0, 'php' => 0, 'phpId' => null], Storage::Of(['id' => 'com.example.none', 'file' => "$d/missing"]));
+        // A shared PHP (phpxe-desktop unpacks it once for every app built with it): reported apart, counted once.
+        @mkdir("$d/cache/phpxe-desktop/runtimes/0123456789abcdef", 0777, true);
+        file_put_contents("$d/cache/phpxe-desktop/runtimes/0123456789abcdef/php", str_repeat('p', 5000));
+        file_put_contents("$d/cache/com.example.s/versions/abc/.runtime", '0123456789abcdef');
+        @mkdir("$d/cache/com.example.t/versions/def", 0777, true);
+        file_put_contents("$d/cache/com.example.t/versions/def/.runtime", '0123456789abcdef');
+        $s = Storage::Of(['id' => 'com.example.s', 'file' => "$d/app"]);
+        same([5000, '0123456789abcdef', 1373], [$s['php'], $s['phpId'], $s['total']]);
+        $t = Storage::Of(['id' => 'com.example.t', 'file' => "$d/missing"]);
+        same(['0123456789abcdef' => ['bytes' => 5000, 'apps' => ['com.example.s', 'com.example.t']]], Storage::Shared(['com.example.s', 'com.example.t', 'com.example.none']));
+        file_put_contents("$d/cache/com.example.t/versions/def/.runtime", '../../etc');
+        same(null, Storage::Of(['id' => 'com.example.t', 'file' => "$d/missing"])['phpId']);
     }
     finally
     {

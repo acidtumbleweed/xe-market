@@ -115,7 +115,9 @@ if ($path === '/api/storage')
     $out = [];
     foreach ($list as $a)
         $out[$a['id']] = XeMarket\Storage::Of($a);
-    json_out(['apps' => $out, 'total' => array_sum(array_column($out, 'total'))]);
+    // Shared PHPs count once in the total; with ?id= the app's PHP says how many installed apps share it.
+    $shared = XeMarket\Storage::Shared(array_column($installed->All(), 'id'));
+    json_out(['apps' => $out, 'shared' => $shared, 'total' => array_sum(array_column($out, 'total')) + array_sum(array_column($shared, 'bytes'))]);
 }
 
 if ($path === '/api/versions')

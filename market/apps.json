@@ -439,6 +439,18 @@
                     "caption": "Skyrealm: a castle in the sky, with fractals, crystal and a rainbow"
                 },
                 {
+                    "url": "https://raw.githubusercontent.com/acidtumbleweed/xe-shader/main/docs/screenshots/scene-emerald.jpg",
+                    "caption": "Emerald city: glowing crystal spires at the end of a yellow road through flower fields"
+                },
+                {
+                    "url": "https://raw.githubusercontent.com/acidtumbleweed/xe-shader/main/docs/screenshots/scene-dome.jpg",
+                    "caption": "Dome city: a 70s paperback-cover garden under glass"
+                },
+                {
+                    "url": "https://raw.githubusercontent.com/acidtumbleweed/xe-shader/main/docs/screenshots/scene-vortex.jpg",
+                    "caption": "Vortex arena: a stone bridge to a swirling portal"
+                },
+                {
                     "url": "https://raw.githubusercontent.com/acidtumbleweed/xe-shader/main/docs/screenshots/scene-retro.jpg",
                     "caption": "Retro 3D: glass, chrome and a rainbow over the sea"
                 },

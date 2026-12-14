@@ -10,6 +10,10 @@
  *                                     (do this once, after a publisher's first signed release; check it with them),
  *                                     and adds --backup to every app whose signing key it fills in or already lists
  *
+ *   php bin/market.php builds [file]  adds "builds" (fetched, system) to apps whose latest release carries those files
+ *                                     (<command>-fetched-linux-<arch>, <command>-system-linux-<arch>, signed, for every
+ *                                     arch the app lists), so xe-market offers them; never lists a file that isn't there
+ *
  * file defaults to market/apps.json. Exits 1 when check finds a problem.
  */
 
@@ -32,9 +36,9 @@ if (($i = array_search('--backup', $args, true)) !== false)
     }
 }
 [$cmd, $file] = $args + ['', dirname(__DIR__) . '/market/apps.json'];
-if (!in_array($cmd, ['check', 'keys'], true))
+if (!in_array($cmd, ['check', 'keys', 'builds'], true))
 {
-    fwrite(STDERR, "Usage: php bin/market.php check [apps.json] | keys [apps.json] [--backup <public key>]\n");
+    fwrite(STDERR, "Usage: php bin/market.php check [apps.json] | keys [apps.json] [--backup <public key>] | builds [apps.json]\n");
     exit(2);
 }
 $data = json_decode((string)@file_get_contents($file), true);
@@ -46,6 +50,41 @@ if (!is_array($data) || ($data['format'] ?? '') !== 'xe-market' || !is_array($da
 
 $problems = 0;
 $changed = false;
+if ($cmd === 'builds')
+{
+    foreach ($data['apps'] as $n => $raw)
+    {
+        $a = is_array($raw) ? Market::Clean($raw) : null;
+        if ($a === null || ($a['defaultBuild'] ?? 'bundled') !== 'bundled')
+            continue;
+        foreach (['fetched', 'system'] as $kind)
+        {
+            if (isset($raw['builds'][$kind]))
+                continue;
+            $downloads = [];
+            foreach ($a['downloads'] as $arch => $d)
+            {
+                // …/releases/latest/download/<command>-linux-<arch> → <command>-<kind>-linux-<arch>
+                if (!preg_match('~^(https://github\.com/[^/]+/[^/]+/releases/latest/download/)(.+)-linux-([a-z0-9_]+)$~', $d['url'], $m))
+                    continue 2;
+                $url = "{$m[1]}{$m[2]}-$kind-linux-{$m[3]}";
+                $text = Http::Get("$url.sig", Signature::MAX_BYTES);
+                if ($text === null)
+                    continue 2;
+                $downloads[$arch] = ['url' => $url];
+            }
+            if (!$downloads)
+                continue;
+            $data['apps'][$n]['builds'][$kind] = $downloads;
+            $changed = true;
+            echo "  → {$a['name']}: $kind (" . implode(', ', array_keys($downloads)) . ")\n";
+        }
+    }
+    if ($changed)
+        file_put_contents($file, json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . "\n");
+    echo $changed ? "Saved $file\n" : "Nothing new to add.\n";
+    exit(0);
+}
 foreach ($data['apps'] as $n => $raw)
 {
     $a = is_array($raw) ? Market::Clean($raw) : null;

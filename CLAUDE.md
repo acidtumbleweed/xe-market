@@ -57,7 +57,7 @@ components/ → build/ by `composer build`), plain JS in public/js/market.js, se
   (`ignore_user_abort`, no time limit) while the page polls GET /api/progress (<cache>/progress/<sha1 id>.json).
 - POSTs need header `X-Xe-Market: 1` and a local Host. The page has a CSP (self only).
 - **The default market** = market/apps.json, read from this repo's raw main branch (`Market::DEFAULT_SOURCES`), the
-  bundled copy when that can't be read. An app there needs `key` (bin/market.php keys/check). Format in the README.
+  bundled copy when that can't be read. An app there needs `key` (bin/market.php keys/check; `builds` adds fetched/system files once a latest release has them). Format in the README.
 - Tests (must stay green): `composer test` (with phpxe-desktop on PATH or env PHPXE_DESKTOP it also builds, signs,
   installs and uninstalls a real app; HOME/XDG_* point at a temp folder). Browser: `php -S 127.0.0.1:8170 -t public`
   (no router script) with `XEMARKET_DATA`/`XEMARKET_CACHE`/`HOME` in a scratch folder + Playwright. A real window:

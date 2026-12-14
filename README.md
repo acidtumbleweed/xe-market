@@ -156,7 +156,8 @@ A market is one JSON file served over https:// (a GitHub repository's raw file w
 `php bin/market.php check [file]` reads every listed app's signature and checks it against the list's keys (and warns
 about apps without a backup key); `php bin/market.php keys [file] [--backup <public key>]` fills in missing keys from the
 published signatures and adds a backup key (do it once, after a publisher's first signed release, and confirm the keys
-with them).
+with them). `php bin/market.php builds [file]` adds the fetched and system files (`builds`) of every app whose latest
+release carries them, signed, for each arch it lists; run it after releases that add them.
 
 ### Keys for publishers
 
@@ -196,7 +197,7 @@ phpxe-desktop's data and cache folders).
 | `src/Installed.php` | The apps on this computer (phpxe-desktop's `installed.json` records) |
 | `src/Http.php`, `src/Proc.php`, `src/Settings.php` | Downloads (https only), running apps (argv, clean env), settings |
 | `market/apps.json` | The default market |
-| `bin/market.php` | Checking a market list, filling in keys |
+| `bin/market.php` | Checking a market list, filling in keys and kinds of file |
 | `bin/release.sh`, `.github/workflows/release.yml` | Releases: one signed file per architecture on a `v*` tag |
 
 ## Releases

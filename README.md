@@ -109,6 +109,10 @@ A market is one JSON file served over https:// (a GitHub repository's raw file w
             "downloads": {
                 "x86_64": { "url": "https://github.com/example/notes/releases/latest/download/notes-linux-x86_64" },
                 "aarch64": { "url": "https://…", "sig": "https://…/notes-linux-aarch64.sig", "sha256": "…", "size": 41000000 }
+            },
+            "build": "bundled",
+            "builds": {
+                "fetched": { "x86_64": { "url": "https://github.com/example/notes/releases/latest/download/notes-fetched-linux-x86_64" } }
             }
         }
     ]
@@ -127,6 +131,14 @@ A market is one JSON file served over https:// (a GitHub repository's raw file w
   never loads anything from elsewhere; one that isn't an image is left out. About 1600–2400 px wide reads well.
 - `kind` (optional): `console` for a command-line app (phpxe-desktop's `"kind": "console"`), shown as Command-line;
   anything else is a window app. Once installed, the file's own manifest and install record decide.
+- **Kinds of file** (optional): an app can be released as more than one kind of file, which differ in how they carry
+  PHP (phpxe-desktop's `build.mode`): `bundled` (PHP inside: the biggest, runs anywhere), `fetched` (no PHP inside: the
+  newest PHP on the computer that fits, else one downloaded once and shared) and `system` (this computer's PHP).
+  `build` says what `downloads` is (`bundled` when left out); `builds` lists the others, each like `downloads`. A
+  `versions` entry takes `builds` too. People choose per app under "How it carries PHP" (remembered; the publisher's
+  `build` until they do); an installed app switches with **Switch to …** (the same app as the other kind of file: its
+  data stays), and **Switch every app to …** on the Installed tab does that for every app that offers it. With GitHub
+  links, older versions are found by the chosen kind's file names.
 - `requires: ["packed"]` (optional, for the whole list): installs refuse an app whose file doesn't carry its code packed.
 - **Versions**: with GitHub's `releases/latest/download/<file>` links, every release of that repository that has the
   same files (and their `.sig`) is offered as a version to go back to (asked from GitHub's API, once an hour). Elsewhere,

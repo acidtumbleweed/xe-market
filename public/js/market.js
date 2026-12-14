@@ -49,6 +49,20 @@ function icon(app) {
   return img;
 }
 
+// The kinds of file an app can be released as (phpxe-desktop's build modes).
+const BUILDS = {
+  bundled: ['PHP inside', 'Carries its own PHP: the biggest download, runs on any computer.'],
+  fetched: ['Shared PHP', 'No PHP inside: it uses a PHP already here that fits, else downloads one once and shares it with every app that fits it.'],
+  system: ['This computer\'s PHP', 'Uses the PHP set up for phpxe-desktop here (phpxe-desktop runtime): the smallest, but this computer needs a PHP that fits.'],
+};
+const buildName = (k) => (BUILDS[k] || [k])[0];
+
+// Installed as another kind of file than the one chosen: a switch is waiting.
+function switchWaiting(app) {
+  return !!app.installed?.present && !app.installed.system && !!app.installed.build && !!app.build && app.installed.build !== app.build
+    && app.listed && app.state === 'available' && app.builds.some((b) => b.kind === app.build);
+}
+
 function hasUpdate(app) {
   return !!app.installed && (app.update || state.updates[app.id] === true);
 }
@@ -78,6 +92,7 @@ function buttons(app, big = false) {
   } else if (app.installed?.present) out.push(h('button', { type: 'button', class: 'open', disabled: state.checking, title: state.checking ? CHECKING : null, onclick: () => open(app) }, 'Open'));
   if (app.listed && app.state === 'available' && !app.installed?.system) {
     if (!app.installed) out.push(h('button', { type: 'button', class: 'install', onclick: () => install(app) }, 'Install'));
+    else if (switchWaiting(app) && big) out.push(h('button', { type: 'button', class: 'update', title: BUILDS[app.build]?.[1], onclick: () => install(app, app.held || undefined, app.build) }, `Switch to ${buildName(app.build)}`));
     else if (hasUpdate(app)) out.push(h('button', { type: 'button', class: 'update', onclick: () => install(app) }, 'Update'));
     else if (big) out.push(h('button', { type: 'button', onclick: () => install(app) }, 'Reinstall'));
   }
@@ -126,12 +141,25 @@ function render() {
     grid.replaceChildren(...(apps.length ? apps.map(card) : [h('p', { class: 'muted empty' },
       state.query ? 'Nothing matches that.' : tab === 'installed' ? 'No phpxe-desktop apps are installed yet.' : 'The sources list no apps (see Sources).')]));
   }
+  renderSwitchAll(installed);
   renderSources();
   const open = $('[data-details]').dataset.id;
   if (open && !$('[data-details]').hidden) {
     const app = d.apps.find((a) => a.id === open);
     app ? details(app) : closeDetails();
   }
+}
+
+// "Switch every app to …": only the kinds some installed app offers and doesn't have.
+function renderSwitchAll(installed) {
+  const box = $('[data-switch-all]');
+  const kinds = Object.keys(BUILDS).filter((k) => installed.some((a) => a.installed.present && !a.installed.system && a.listed
+    && a.state === 'available' && a.builds.some((b) => b.kind === k) && a.installed.build !== k));
+  box.hidden = !kinds.length;
+  if (!kinds.length) return;
+  const pick = h('select', { 'aria-label': 'Kind of file' }, kinds.map((k) => h('option', { value: k, selected: k === 'fetched' }, buildName(k))));
+  box.replaceChildren(h('span', { class: 'muted small' }, 'Switch every app to'), pick,
+    h('button', { type: 'button', title: 'Install each again as that kind of file (their data stays)', onclick: () => switchAll(pick.value) }, 'Switch'));
 }
 
 function renderSources() {
@@ -163,6 +191,7 @@ function details(app) {
   const facts = [
     ['Version', app.installed ? `${app.installed.version || '?'} installed${app.version && app.version !== app.installed.version ? `, ${app.version} listed` : ''}` : app.version],
     ['Download', size(app.size)],
+    ['PHP', app.installed?.build ? `${buildName(app.installed.build)}${switchWaiting(app) ? ` (switching to ${buildName(app.build)} is waiting)` : ''}` : ''],
     ['Publisher', app.publisher],
     ['License', app.license],
     ['Listed by', app.source],
@@ -184,6 +213,7 @@ function details(app) {
     app.self && app.installed ? h('p', { class: 'muted small' }, 'This is xe-market itself: after an update, close it and open it again.') : null,
     app.blocked?.length ? h('p', { class: 'note' }, `${app.version} is out, but ${app.blocked.join(', ')} can't use it, so it isn't offered as the update. Versions shows the ones they can use.`) : null,
     whatsNew(app),
+    buildBox(app),
     gallery(app),
     app.description ? h('p', { class: 'description' }, app.description) : null,
     h('dl', { class: 'facts' }, facts.flatMap(([k, v]) => [h('dt', {}, k), h('dd', {}, v)])),
@@ -192,6 +222,38 @@ function details(app) {
     app.categories.length ? h('p', {}, app.categories.map((c) => h('span', { class: 'tag' }, c))) : null,
     app.listed && (app.state === 'available' || app.installed) && !app.installed?.system ? versionsBox(app) : null));
   pane.hidden = false;
+}
+
+// The kind of file to install, when its listing offers more than one: chosen here, remembered, and an installed app
+// switches to it (the same version, its data kept) with Switch to….
+function buildBox(app) {
+  if (!app.listed || app.builds.length < 2 || app.installed?.system) return null;
+  const choose = async (kind) => {
+    try {
+      await api('/api/build', { id: app.id, build: kind === app.defaultBuild ? '' : kind });
+      await load();
+    } catch (e) { toast(e.message, true); }
+  };
+  return h('fieldset', { class: 'builds' }, h('legend', {}, 'How it carries PHP'),
+    app.builds.map((b) => h('label', { class: 'build' },
+      h('input', { type: 'radio', name: `build-${app.id}`, value: b.kind, checked: b.kind === app.build, onchange: () => choose(b.kind) }),
+      h('span', {}, h('strong', {}, buildName(b.kind)), b.size ? h('span', { class: 'muted small' }, ` ${size(b.size)}`) : null,
+        b.kind === app.defaultBuild ? h('span', { class: 'muted small' }, ' (its publisher\'s choice)') : null,
+        h('br'), h('span', { class: 'muted small' }, BUILDS[b.kind]?.[1] || '')))),
+    switchWaiting(app) ? h('p', { class: 'note' }, `It's installed with ${buildName(app.installed.build)}. Switch to ${buildName(app.build)} installs the same app as that kind of file: your data stays.`) : null);
+}
+
+// Every installed app that offers $kind and isn't it yet: chosen and switched, one at a time.
+async function switchAll(kind) {
+  const apps = state.data.apps.filter((a) => a.installed?.present && !a.installed.system && a.listed && a.state === 'available'
+    && a.builds.some((b) => b.kind === kind) && a.installed.build !== kind);
+  if (!apps.length) { toast(`Every installed app that offers ${buildName(kind)} has it already.`); return; }
+  if (!confirm(`Switch ${apps.length} app${apps.length > 1 ? 's' : ''} to ${buildName(kind)}?\n\n${apps.map((a) => `• ${a.name}`).join('\n')}\n\n${BUILDS[kind][1]}\nEach is installed again as that kind of file (checked like any install); their data stays.`)) return;
+  for (const a of apps) {
+    try { await api('/api/build', { id: a.id, build: kind === a.defaultBuild ? '' : kind }); }
+    catch (e) { toast(`${a.name}: ${e.message}`, true); continue; }
+    await install({ ...a, build: kind }, a.held || undefined, kind, true);
+  }
 }
 
 // The shared PHP an app runs with: not counted in its own total, since other apps may use the same copy.
@@ -215,7 +277,7 @@ function storageBox(app) {
       })),
       h('dl', { class: 'facts' }, ...parts.flatMap(([k, b], i) => [h('dt', {}, h('span', { class: `dot seg${i}` }), k), h('dd', {}, size(b) || 'nothing')]),
         h('dt', {}, h('b', {}, 'In all')), h('dd', {}, h('b', {}, size(s.total)))),
-      s.php ? h('p', { class: 'muted small' }, phpNote(s, r.shared?.[s.phpId], app.id)) : null);
+      ...(s.php ? [h('p', { class: 'muted small' }, phpNote(s, r.shared?.[s.phpId], app.id))] : []));
   }).catch(() => box.remove());
   return box;
 }
@@ -402,8 +464,8 @@ async function planOk(app, version) {
   return confirm(`${app.name} ${plan.app.version} needs more first. xe-market will:\n\n${lines.join('\n')}\n\nEach is checked like any install. Go ahead?`);
 }
 
-async function install(app, version) {
-  if (!(await planOk(app, version))) return;
+async function install(app, version, build, quiet = false) {
+  if (!quiet && !(await planOk(app, version))) return;
   state.busy.add(app.id);
   render();
   let polling = true;
@@ -424,7 +486,7 @@ async function install(app, version) {
   };
   poll();
   try {
-    const r = await api('/api/install', version ? { id: app.id, version } : { id: app.id });
+    const r = await api('/api/install', { id: app.id, ...(version ? { version } : {}), ...(build ? { build } : {}) });
     const fetched = (r.fetched || []).map(([n, v]) => `${n} ${v}`).join(', ');
     if (fetched) toast(`${r.name} ${r.version} is installed, with ${fetched}.`); else toast(r.self ? `${r.name} ${r.version} is installed: close xe-market and open it again to use it.` : r.kind === 'console' ? `${r.name} ${r.version} is installed: run ${r.command} in a terminal.` : `${r.name} ${r.version} is installed.`);
   } catch (e) {

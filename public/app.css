@@ -57,8 +57,8 @@ input:focus-visible, button:focus-visible, .card:focus-visible { outline: 2px so
 .top input[type=search] { margin-left: auto; width: min(280px, 30vw); }
 
 .main { flex: 1; overflow: auto; padding: 20px; }
-.bar { display: flex; align-items: center; gap: 12px; justify-content: space-between; margin-bottom: 14px; }
-.bar p { margin: 0; }
+.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; justify-content: space-between; margin-bottom: 14px; }
+.bar p { margin: 0; flex: 1 1 320px; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
 .pill { border-radius: 999px; padding: 3px 12px; }
 .pill.active { border-color: var(--accent); color: var(--accent); }
@@ -160,3 +160,11 @@ input:focus-visible, button:focus-visible, .card:focus-visible { outline: 2px so
 .storage-bar .seg { min-width: 3px; }
 .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; vertical-align: baseline; }
 .seg0 { background: var(--accent); } .seg1 { background: #6f8fe0; } .seg2 { background: var(--warn); } .seg3 { background: var(--good); }
+
+/* How an app carries PHP (its kinds of file) and switching installed apps */
+.builds { border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px 10px; margin: 0; display: grid; gap: 8px; }
+.builds legend { padding: 0 4px; font-weight: 600; }
+.build { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
+.build input { margin-top: 4px; }
+.switch-all { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+.switch-all[hidden] { display: none; }

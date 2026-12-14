@@ -12,7 +12,8 @@
  *   GET  /api/progress?id=    how an install is going
  *   GET  /icon?id=            an app's icon
  *   GET  /screenshot?id=&n=   a listed app's screenshot
- *   POST /api/install (version = a chosen one, held there; what it needs first)|unhold|uninstall (evenIfNeeded)|open|trust|updates,
+ *   POST /api/install (version = a chosen one, held there; build = the kind of file, remembered; what it needs first)|build (choose the kind of
+ *        file: bundled|fetched|system, "" = the listing's)|unhold|uninstall (evenIfNeeded)|open|trust|updates,
  *        /api/sources/add|remove|move|reset
  *
  * A refusal about needs answers 409 with `kind` (unmet|needed) and `details`, so the page can ask.
@@ -78,7 +79,9 @@ if ($method === 'POST')
     try
     {
         match ($path) {
-            '/api/install' => json_out(['ok' => true] + $apps->InstallWithNeeds($id, !empty($b['allowOlder']), str_in($b, 'version') ?: null)),
+            '/api/install' => json_out(['ok' => true] + ((str_in($b, 'build') !== '' ? $market->Choose($id, str_in($b, 'build')) : null) ?? [])
+                + $apps->InstallWithNeeds($id, !empty($b['allowOlder']), str_in($b, 'version') ?: null)),
+            '/api/build' => json_out(['ok' => true] + ($market->Choose($id, str_in($b, 'build') ?: null) ?? [])),
             '/api/unhold' => json_out(['ok' => true] + ($apps->Release($id) ?? [])),
             '/api/uninstall' => json_out(['ok' => true, 'out' => $apps->Uninstall($id, !empty($b['purge']), !empty($b['evenIfNeeded']))]),
             '/api/open' => json_out(['ok' => true] + ($apps->Open($id) ?? [])),

@@ -51,6 +51,20 @@ final class Payload
     }
 
     /**
+     * How the file carries PHP (phpxe-desktop's build.mode): "bundled" (runtime/ inside), "fetched" (fetch.json: a
+     * runtime it downloads when the computer has none that fits) or "system"; null when it can't be read.
+     */
+    public static function Build(string $file): ?string
+    {
+        $names = self::Names($file);
+        if ($names === null)
+            return null;
+        if (in_array('fetch.json', $names, true))
+            return 'fetched';
+        return in_array('runtime/runtime.json', $names, true) ? 'bundled' : 'system';
+    }
+
+    /**
      * Whether the app's code is packed (build.protect "pack"): one app/app.phar and no PHP source beside it, so
      * none is ever unpacked onto the computer. Only the manifest and the icon may sit next to the phar.
      */

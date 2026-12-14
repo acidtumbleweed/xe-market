@@ -91,6 +91,11 @@ final class Apps
             'kind' => $i['kind'] ?? ($a['kind'] ?? 'window'),
             'version' => $a['version'] ?? '',
             'size' => $a['downloads'][$arch]['size'] ?? 0,
+            // The kind of file it installs (Market::BUILDS) and the ones its listing offers for this computer.
+            'build' => $a['build'] ?? null,
+            'defaultBuild' => $a['defaultBuild'] ?? null,
+            'builds' => $a === null ? [] : array_map(fn($k) => ['kind' => $k, 'size' => $a['builds'][$k][$arch]['size'] ?? 0],
+                array_values(array_filter(array_keys($a['builds'] ?? []), fn($k) => isset($a['builds'][$k][$arch])))),
             'keys' => $a['keys'] ?? [],
             'pinned' => $pinned,
             'source' => $a['source'] ?? '',
@@ -109,6 +114,7 @@ final class Apps
                 'present' => $i['present'],
                 'kind' => $i['kind'],
                 'command' => $i['command'],
+                'build' => $i['present'] ? Payload::Build($i['file']) : null,
                 'fromMarket' => $this->settings->GetIn('from', $id) !== null,
             ],
             'held' => $i !== null ? $this->Held($id) : null,
@@ -212,7 +218,7 @@ final class Apps
                 throw new \RuntimeException('It said it installed, but it isn\'t in the installed apps.');
 
             $this->settings->SetIn('keys', $id, self::NextPinned($pinned, $a['keys'], $checked));
-            $this->settings->SetIn('from', $id, ['source' => $a['sourceUrl'], 'sha256' => $sig['sha256'], 'version' => $m['version'], 'at' => gmdate('Y-m-d H:i:s')]);
+            $this->settings->SetIn('from', $id, ['source' => $a['sourceUrl'], 'sha256' => $sig['sha256'], 'version' => $m['version'], 'build' => Payload::Build($file) ?? $a['build'], 'at' => gmdate('Y-m-d H:i:s')]);
             $this->settings->SetIn('held', $id, ($hold ?? $version !== null) ? $m['version'] : null);
             $this->Progress($id, 'done');
             return ['name' => (string)($m['name'] ?? $a['name']), 'version' => $m['version'], 'file' => $now['file'], 'out' => $r['out'], 'self' => $id === $this->selfId,
@@ -481,6 +487,9 @@ final class Apps
                 $out[$id] = Range::Compare($a['version'], $i['version']) > 0 && !$this->Blocks($id, $a['version']);
                 continue;
             }
+            // Another kind of file than the one chosen (Market::BUILDS): that's a switch the person starts, not an update.
+            if (($kind = Payload::Build($i['file'])) !== null && $kind !== $a['build'] && isset($a['builds'][$kind]))
+                continue;
             $sigText = Http::Get($d['sig'], Signature::MAX_BYTES);
             try
             {

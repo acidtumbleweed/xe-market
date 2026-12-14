@@ -92,7 +92,7 @@ function sign_text(string $file, array $kp, array $by = []): string
  * A stand-in app file: a shell script that installs itself the way phpxe-desktop does (installed.json in
  * $XDG_DATA_HOME/phpxe-desktop/apps/<id>/), followed by a zip with app/phpxe-desktop.json and the trailer.
  */
-function fake_app(string $file, string $id, string $version, string $name = 'Fake', bool $packed = false, string $kind = 'window', array $requires = []): void
+function fake_app(string $file, string $id, string $version, string $name = 'Fake', bool $packed = false, string $kind = 'window', array $requires = [], array $extra = []): void
 {
     // A console app's own options are --phpxe-*, it has no .desktop entry and its record says kind/command.
     $p = $kind === 'console' ? '--phpxe-' : '--';
@@ -124,6 +124,8 @@ function fake_app(string $file, string $id, string $version, string $name = 'Fak
     }
     else
         $z->addFromString('app/index.php', '<?php echo 1;');
+    foreach ($extra as $n => $body)
+        $z->addFromString($n, $body);
     $z->addFromString('app/phpxe-desktop.json', json_encode(['id' => $id, 'name' => $name, 'version' => $version, 'kind' => $kind, 'description' => "$name does things", 'pad' => str_repeat('x', 500)] + ($requires ? ['requires' => $requires] : [])));
     $z->close();
     $zip = file_get_contents($zipFile);
@@ -463,6 +465,53 @@ test('Versions: read from GitHub releases; going back installs a chosen one (che
     same(['1.2.0', '1.1.0'], array_column($apps->Versions('com.example.rb')['versions'], 'version'), 'the listed version is one of them too');
     market_with(['downloads' => [$arch => ['url' => 'https://m.example/rb']]] + $app, $files);
     ok($apps->Versions('com.example.rb')['error'] !== '', 'no versions without GitHub links');
+    Http::$transport = null;
+});
+
+test('Builds: a listing offers kinds of file; the chosen one is installed, an installed app switches to it (same version)', function () use ($tmp) {
+    $kp = keypair();
+    $arch = Market::Arch();
+    $gh = 'https://github.com/example/sw/releases';
+    fake_app("$tmp/sw-bundled", 'com.example.sw', '1.0.0', 'Sw', false, 'window', [], ['runtime/runtime.json' => '{"version":"8.4.1"}']);
+    fake_app("$tmp/sw-fetched", 'com.example.sw', '1.0.0', 'Sw', false, 'window', [], ['fetch.json' => '{"name":"php-8.4.28-b1"}']);
+    same('bundled', Payload::Build("$tmp/sw-bundled"));
+    same('fetched', Payload::Build("$tmp/sw-fetched"));
+    $files = [];
+    foreach (['bundled' => "sw-linux-$arch", 'fetched' => "sw-fetched-linux-$arch"] as $kind => $asset)
+    {
+        $files["$gh/latest/download/$asset"] = $files["$gh/download/v1.0.0/$asset"] = "$tmp/sw-$kind";
+        $files["$gh/latest/download/$asset.sig"] = $files["$gh/download/v1.0.0/$asset.sig"] = sign_text("$tmp/sw-$kind", $kp);
+    }
+    $files['https://api.github.com/repos/example/sw/releases?per_page=' . Market::MAX_VERSIONS] = json_encode([
+        ['tag_name' => 'v1.0.0', 'assets' => [['name' => "sw-linux-$arch", 'size' => 222], ['name' => "sw-linux-$arch.sig"],
+            ['name' => "sw-fetched-linux-$arch", 'size' => 111], ['name' => "sw-fetched-linux-$arch.sig"]]],
+    ]);
+    $app = ['id' => 'com.example.sw', 'name' => 'Sw', 'version' => '1.0.0', 'keys' => [$kp[1]],
+        'downloads' => [$arch => ['url' => "$gh/latest/download/sw-linux-$arch"]],
+        'builds' => ['fetched' => [$arch => ['url' => "$gh/latest/download/sw-fetched-linux-$arch"]], 'weird' => [$arch => ['url' => 'https://x.example/w']],
+            'system' => ['nowhere' => ['url' => 'https://x.example/s']]]];
+    market_with($app, $files);
+    [$apps, $settings] = apps_for("$tmp/swm");
+    $market = new Market($settings, "$tmp/swm/cache");
+    $view = fn() => $apps->View()['apps'][0];
+    same('bundled', $view()['build'], 'the listing\'s default');
+    same(['bundled', 'fetched'], array_column($view()['builds'], 'kind'), 'known kinds with a file for this computer');
+    same('bundled', $apps->Install('com.example.sw')['version'] === '1.0.0' ? $view()['installed']['build'] : null);
+
+    $market->Choose('com.example.sw', 'fetched');
+    same('fetched', $view()['build']);
+    same([111], array_map(fn($v) => $v['size'], $apps->Versions('com.example.sw')['versions']), 'its versions are the chosen kind\'s files');
+    same(['com.example.sw' => false], $apps->CheckUpdates(), 'a waiting switch isn\'t an update');
+    $apps->Install('com.example.sw');
+    same('fetched', $view()['installed']['build'], 'switched, the same version');
+    same('1.0.0', $view()['installed']['version']);
+    same('fetched', $settings->GetIn('from', 'com.example.sw')['build']);
+
+    throws(fn() => $market->Choose('com.example.sw', 'weird'), 'one of');
+    throws(fn() => $market->Choose('../x', 'fetched'), 'app id');
+    $market->Choose('com.example.sw', null);
+    same('bundled', $view()['build'], 'back to the listing\'s');
+    $apps->Uninstall('com.example.sw', true);
     Http::$transport = null;
 });
 

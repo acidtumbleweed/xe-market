@@ -28,6 +28,15 @@ components/ → build/ by `composer build`), plain JS in public/js/market.js, se
   `releases/latest/download/<file>` links name, cached `FRESH` in releases-<sha1>.json; unsigned ones shown, not
   installable). `Install($id, …, $version)` = that version's files, every check, manifest version must equal it, and
   setting `held` (id => version) until `Release()`/a normal install/uninstall; held apps get no `update`/CheckUpdates.
+- **Kinds of file** (`Market::BUILDS` bundled|fetched|system = phpxe-desktop's build.mode): listing `build` (what
+  `downloads` is) + `builds` (kind => downloads, also per version) → `Clean` `builds` (default first), `defaultBuild`.
+  `Market::Apps()` hands every app out as the person's choice (setting `build` id => kind, `Choose`/`Chosen`,
+  POST /api/build, or `build` on POST /api/install) via `WithBuild` (its downloads and versions; GitHub versions by
+  that kind's asset names), so Install/Needs/Versions/Sizes need nothing more. `Payload::Build` reads a file's kind
+  (fetch.json / runtime/runtime.json); View: `build`, `builds` (kinds with a file here + sizes), `installed.build`;
+  `from` records it. Switching = installing the chosen kind over the installed one (same version; held stays held);
+  `CheckUpdates` never calls a waiting switch an update. Page: "How it carries PHP" (`buildBox`), Switch to …,
+  Installed tab's Switch every app to … (`switchAll`, one install at a time). Keep the Builds test green.
 - **Listings are other people's data**: every entry goes through `Market::Clean()` (ids like phpxe-desktop's, https
   links only, arches `ARCHES`, text cut to size); the page builds everything with textContent (`h()` in market.js),
   never innerHTML. Icons only PNG/JPEG/WebP by magic bytes (`Apps::ImageType`), failures remembered (`.miss`).

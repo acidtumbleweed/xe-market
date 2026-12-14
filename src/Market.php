@@ -18,6 +18,11 @@ final class Market
     public const MAX_KEYS = 4;
     public const MAX_VERSIONS = 30;
     public const MAX_SCREENSHOTS = 8;
+    /**
+     * The ways a phpxe-desktop app file carries PHP (its build.mode): bundled = inside the file, fetched = none
+     * inside (the newest on the computer that fits, else one downloaded once and shared), system = this computer's.
+     */
+    public const BUILDS = ['bundled', 'fetched', 'system'];
 
     public function __construct(private Settings $settings, private string $cacheDir)
     {
@@ -150,11 +155,14 @@ final class Market
         $downloads = self::Downloads($a['downloads'] ?? null);
         if (!$downloads)
             return null;
+        // "build": what "downloads" is (bundled unless it says); "builds": the other kinds of file it's released as.
+        $build = in_array($a['build'] ?? null, self::BUILDS, true) ? $a['build'] : 'bundled';
         // "versions": older releases people may go back to, newest first (else read from GitHub: Versions()).
         $versions = [];
         foreach (is_array($a['versions'] ?? null) ? array_slice($a['versions'], 0, self::MAX_VERSIONS) : [] as $v)
             if (is_array($v) && self::ValidVersion($vv = trim((string)($v['version'] ?? ''))) && ($vd = self::Downloads($v['downloads'] ?? null)))
                 $versions[] = ['version' => $vv, 'published' => self::Text($v['published'] ?? '', 30), 'prerelease' => !empty($v['prerelease']), 'downloads' => $vd,
+                    'builds' => self::Builds($v, $build, $vd),
                     'requires' => self::Requires($v['requires'] ?? null, $id), 'changes' => self::Changes($v['changes'] ?? '')];
         // "keys": the publisher's keys (main + backup); an older single "key" counts as a list of one.
         $keys = [];
@@ -190,6 +198,9 @@ final class Market
             'categories' => array_slice(array_values(array_unique($tags)), 0, 6),
             'kind' => ($a['kind'] ?? 'window') === 'console' ? 'console' : 'window',
             'downloads' => $downloads,
+            'build' => $build,
+            'defaultBuild' => $build,
+            'builds' => self::Builds($a, $build, $downloads),
             'versions' => $versions,
             // What this (the listed) version needs and what changed in it; each older version has its own.
             'requires' => self::Requires($a['requires'] ?? null, $id),
@@ -278,6 +289,50 @@ final class Market
             ];
         }
         return $downloads;
+    }
+
+    /** A listing's (or a version's) builds: kind => downloads, its default kind first, known kinds only. */
+    private static function Builds(array $a, string $default, array $downloads): array
+    {
+        $out = [$default => $downloads];
+        foreach (is_array($a['builds'] ?? null) ? $a['builds'] : [] as $kind => $list)
+            if (in_array($kind, self::BUILDS, true) && !isset($out[$kind]) && ($d = self::Downloads($list)))
+                $out[$kind] = $d;
+        return $out;
+    }
+
+    /**
+     * The app as the build $kind: its downloads, and its versions' (a listed version without that build is left
+     * out; GitHub's are found by that build's file names). Unknown kinds = the app as it is.
+     */
+    public static function WithBuild(array $a, string $kind): array
+    {
+        if (!isset($a['builds'][$kind]) || $kind === $a['build'])
+            return $a;
+        $a['build'] = $kind;
+        $a['downloads'] = $a['builds'][$kind];
+        $versions = [];
+        foreach ($a['versions'] as $v)
+            if (isset($v['builds'][$kind]))
+                $versions[] = ['downloads' => $v['builds'][$kind]] + $v;
+        $a['versions'] = $versions;
+        return $a;
+    }
+
+    /** The build the person chose for an app (setting `build`), when its listing offers it. */
+    public function Chosen(string $id): ?string
+    {
+        $b = $this->settings->GetIn('build', $id);
+        return is_string($b) && in_array($b, self::BUILDS, true) ? $b : null;
+    }
+
+    public function Choose(string $id, ?string $kind): void
+    {
+        if (!self::ValidId($id))
+            throw new \RuntimeException("That isn't an app id.");
+        if ($kind !== null && !in_array($kind, self::BUILDS, true))
+            throw new \RuntimeException('A build is one of ' . implode(', ', self::BUILDS) . '.');
+        $this->settings->SetIn('build', $id, $kind);
     }
 
     /**
@@ -380,6 +435,10 @@ final class Market
         foreach ($sources ?? $this->ReadAll($fresh) as $s)
             foreach ($s['apps'] as $a)
                 $all[$a['id']] ??= $a + ['source' => $s['name'], 'sourceUrl' => $s['url'], 'packed' => !empty($s['packed'])];
+        // Each app as the build the person chose (its listing's default until they choose).
+        foreach ($all as $id => $a)
+            if (($kind = $this->Chosen($id)) !== null)
+                $all[$id] = self::WithBuild($a, $kind);
         return $all;
     }
 

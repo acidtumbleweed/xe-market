@@ -45,7 +45,25 @@
                     "url": "https://raw.githubusercontent.com/acidtumbleweed/xe-developer/main/docs/screenshots/build-options.png",
                     "caption": "Build options: which PHP, protecting the code, signing"
                 }
-            ]
+            ],
+            "builds": {
+                "fetched": {
+                    "x86_64": {
+                        "url": "https://github.com/acidtumbleweed/xe-developer/releases/latest/download/xe-developer-fetched-linux-x86_64"
+                    },
+                    "aarch64": {
+                        "url": "https://github.com/acidtumbleweed/xe-developer/releases/latest/download/xe-developer-fetched-linux-aarch64"
+                    }
+                },
+                "system": {
+                    "x86_64": {
+                        "url": "https://github.com/acidtumbleweed/xe-developer/releases/latest/download/xe-developer-system-linux-x86_64"
+                    },
+                    "aarch64": {
+                        "url": "https://github.com/acidtumbleweed/xe-developer/releases/latest/download/xe-developer-system-linux-aarch64"
+                    }
+                }
+            }
         },
         {
             "id": "com.acidtumbleweed.xephoto",
@@ -90,7 +108,25 @@
                     "url": "https://raw.githubusercontent.com/acidtumbleweed/xe-photo/main/docs/screenshots/card.png",
                     "caption": "A memory card's photos, by day"
                 }
-            ]
+            ],
+            "builds": {
+                "fetched": {
+                    "x86_64": {
+                        "url": "https://github.com/acidtumbleweed/xe-photo/releases/latest/download/xe-photo-fetched-linux-x86_64"
+                    },
+                    "aarch64": {
+                        "url": "https://github.com/acidtumbleweed/xe-photo/releases/latest/download/xe-photo-fetched-linux-aarch64"
+                    }
+                },
+                "system": {
+                    "x86_64": {
+                        "url": "https://github.com/acidtumbleweed/xe-photo/releases/latest/download/xe-photo-system-linux-x86_64"
+                    },
+                    "aarch64": {
+                        "url": "https://github.com/acidtumbleweed/xe-photo/releases/latest/download/xe-photo-system-linux-aarch64"
+                    }
+                }
+            }
         },
         {
             "id": "com.acidtumbleweed.xemarket",
@@ -130,7 +166,25 @@
                     "url": "https://raw.githubusercontent.com/acidtumbleweed/xe-market/main/docs/screenshots/viewer.jpg",
                     "caption": "Pictures full size"
                 }
-            ]
+            ],
+            "builds": {
+                "fetched": {
+                    "x86_64": {
+                        "url": "https://github.com/acidtumbleweed/xe-market/releases/latest/download/xe-market-fetched-linux-x86_64"
+                    },
+                    "aarch64": {
+                        "url": "https://github.com/acidtumbleweed/xe-market/releases/latest/download/xe-market-fetched-linux-aarch64"
+                    }
+                },
+                "system": {
+                    "x86_64": {
+                        "url": "https://github.com/acidtumbleweed/xe-market/releases/latest/download/xe-market-system-linux-x86_64"
+                    },
+                    "aarch64": {
+                        "url": "https://github.com/acidtumbleweed/xe-market/releases/latest/download/xe-market-system-linux-aarch64"
+                    }
+                }
+            }
         },
         {
             "id": "com.acidtumbleweed.xecontrol",
@@ -167,7 +221,25 @@
                     "url": "https://raw.githubusercontent.com/acidtumbleweed/xe-control/main/docs/screenshots/php.png",
                     "caption": "The PHPs apps use, with PHP info"
                 }
-            ]
+            ],
+            "builds": {
+                "fetched": {
+                    "x86_64": {
+                        "url": "https://github.com/acidtumbleweed/xe-control/releases/latest/download/xe-control-fetched-linux-x86_64"
+                    },
+                    "aarch64": {
+                        "url": "https://github.com/acidtumbleweed/xe-control/releases/latest/download/xe-control-fetched-linux-aarch64"
+                    }
+                },
+                "system": {
+                    "x86_64": {
+                        "url": "https://github.com/acidtumbleweed/xe-control/releases/latest/download/xe-control-system-linux-x86_64"
+                    },
+                    "aarch64": {
+                        "url": "https://github.com/acidtumbleweed/xe-control/releases/latest/download/xe-control-system-linux-aarch64"
+                    }
+                }
+            }
         },
         {
             "id": "com.acidtumbleweed.xewidget",
@@ -216,7 +288,25 @@
                     "url": "https://raw.githubusercontent.com/acidtumbleweed/xe-widget/main/docs/screenshots/board-dark.png",
                     "caption": "In the dark"
                 }
-            ]
+            ],
+            "builds": {
+                "fetched": {
+                    "x86_64": {
+                        "url": "https://github.com/acidtumbleweed/xe-widget/releases/latest/download/xe-widget-fetched-linux-x86_64"
+                    },
+                    "aarch64": {
+                        "url": "https://github.com/acidtumbleweed/xe-widget/releases/latest/download/xe-widget-fetched-linux-aarch64"
+                    }
+                },
+                "system": {
+                    "x86_64": {
+                        "url": "https://github.com/acidtumbleweed/xe-widget/releases/latest/download/xe-widget-system-linux-x86_64"
+                    },
+                    "aarch64": {
+                        "url": "https://github.com/acidtumbleweed/xe-widget/releases/latest/download/xe-widget-system-linux-aarch64"
+                    }
+                }
+            }
         },
         {
             "id": "com.acidtumbleweed.xedeploy",
@@ -256,7 +346,25 @@
                     "url": "https://raw.githubusercontent.com/acidtumbleweed/xe-deploy/main/docs/screenshots/release.png",
                     "caption": "Releasing: every check before the tag goes out"
                 }
-            ]
+            ],
+            "builds": {
+                "fetched": {
+                    "x86_64": {
+                        "url": "https://github.com/acidtumbleweed/xe-deploy/releases/latest/download/xe-deploy-fetched-linux-x86_64"
+                    },
+                    "aarch64": {
+                        "url": "https://github.com/acidtumbleweed/xe-deploy/releases/latest/download/xe-deploy-fetched-linux-aarch64"
+                    }
+                },
+                "system": {
+                    "x86_64": {
+                        "url": "https://github.com/acidtumbleweed/xe-deploy/releases/latest/download/xe-deploy-system-linux-x86_64"
+                    },
+                    "aarch64": {
+                        "url": "https://github.com/acidtumbleweed/xe-deploy/releases/latest/download/xe-deploy-system-linux-aarch64"
+                    }
+                }
+            }
         },
         {
             "id": "com.acidtumbleweed.xeagent",
@@ -304,7 +412,25 @@
                     "url": "https://raw.githubusercontent.com/acidtumbleweed/xe-agent/main/docs/screenshots/overview-dark.png",
                     "caption": "In the dark"
                 }
-            ]
+            ],
+            "builds": {
+                "fetched": {
+                    "x86_64": {
+                        "url": "https://github.com/acidtumbleweed/xe-agent/releases/latest/download/xe-agent-fetched-linux-x86_64"
+                    },
+                    "aarch64": {
+                        "url": "https://github.com/acidtumbleweed/xe-agent/releases/latest/download/xe-agent-fetched-linux-aarch64"
+                    }
+                },
+                "system": {
+                    "x86_64": {
+                        "url": "https://github.com/acidtumbleweed/xe-agent/releases/latest/download/xe-agent-system-linux-x86_64"
+                    },
+                    "aarch64": {
+                        "url": "https://github.com/acidtumbleweed/xe-agent/releases/latest/download/xe-agent-system-linux-aarch64"
+                    }
+                }
+            }
         },
         {
             "id": "com.acidtumbleweed.xetube",
@@ -357,7 +483,25 @@
                     "url": "https://raw.githubusercontent.com/acidtumbleweed/xe-tube/main/docs/screenshots/sources.jpg",
                     "caption": "Your sources: channels, collections, playlists, feeds, folders"
                 }
-            ]
+            ],
+            "builds": {
+                "fetched": {
+                    "x86_64": {
+                        "url": "https://github.com/acidtumbleweed/xe-tube/releases/latest/download/xe-tube-fetched-linux-x86_64"
+                    },
+                    "aarch64": {
+                        "url": "https://github.com/acidtumbleweed/xe-tube/releases/latest/download/xe-tube-fetched-linux-aarch64"
+                    }
+                },
+                "system": {
+                    "x86_64": {
+                        "url": "https://github.com/acidtumbleweed/xe-tube/releases/latest/download/xe-tube-system-linux-x86_64"
+                    },
+                    "aarch64": {
+                        "url": "https://github.com/acidtumbleweed/xe-tube/releases/latest/download/xe-tube-system-linux-aarch64"
+                    }
+                }
+            }
         },
         {
             "id": "com.acidtumbleweed.xejournal",
@@ -405,7 +549,25 @@
                     "url": "https://raw.githubusercontent.com/acidtumbleweed/xe-journal/main/docs/screenshots/home-dark.png",
                     "caption": "Today's page in the dark"
                 }
-            ]
+            ],
+            "builds": {
+                "fetched": {
+                    "x86_64": {
+                        "url": "https://github.com/acidtumbleweed/xe-journal/releases/latest/download/xe-journal-fetched-linux-x86_64"
+                    },
+                    "aarch64": {
+                        "url": "https://github.com/acidtumbleweed/xe-journal/releases/latest/download/xe-journal-fetched-linux-aarch64"
+                    }
+                },
+                "system": {
+                    "x86_64": {
+                        "url": "https://github.com/acidtumbleweed/xe-journal/releases/latest/download/xe-journal-system-linux-x86_64"
+                    },
+                    "aarch64": {
+                        "url": "https://github.com/acidtumbleweed/xe-journal/releases/latest/download/xe-journal-system-linux-aarch64"
+                    }
+                }
+            }
         },
         {
             "id": "com.acidtumbleweed.xeshader",
@@ -466,7 +628,25 @@
                     "url": "https://raw.githubusercontent.com/acidtumbleweed/xe-shader/main/docs/screenshots/scene-studio.jpg",
                     "caption": "A modern studio look"
                 }
-            ]
+            ],
+            "builds": {
+                "fetched": {
+                    "x86_64": {
+                        "url": "https://github.com/acidtumbleweed/xe-shader/releases/latest/download/xe-shader-fetched-linux-x86_64"
+                    },
+                    "aarch64": {
+                        "url": "https://github.com/acidtumbleweed/xe-shader/releases/latest/download/xe-shader-fetched-linux-aarch64"
+                    }
+                },
+                "system": {
+                    "x86_64": {
+                        "url": "https://github.com/acidtumbleweed/xe-shader/releases/latest/download/xe-shader-system-linux-x86_64"
+                    },
+                    "aarch64": {
+                        "url": "https://github.com/acidtumbleweed/xe-shader/releases/latest/download/xe-shader-system-linux-aarch64"
+                    }
+                }
+            }
         },
         {
             "id": "com.acidtumbleweed.xecron",
@@ -507,7 +687,25 @@
                     "url": "https://raw.githubusercontent.com/acidtumbleweed/xe-cron/main/docs/screenshots/jobs-dark.png",
                     "caption": "In the dark"
                 }
-            ]
+            ],
+            "builds": {
+                "fetched": {
+                    "x86_64": {
+                        "url": "https://github.com/acidtumbleweed/xe-cron/releases/latest/download/xe-cron-fetched-linux-x86_64"
+                    },
+                    "aarch64": {
+                        "url": "https://github.com/acidtumbleweed/xe-cron/releases/latest/download/xe-cron-fetched-linux-aarch64"
+                    }
+                },
+                "system": {
+                    "x86_64": {
+                        "url": "https://github.com/acidtumbleweed/xe-cron/releases/latest/download/xe-cron-system-linux-x86_64"
+                    },
+                    "aarch64": {
+                        "url": "https://github.com/acidtumbleweed/xe-cron/releases/latest/download/xe-cron-system-linux-aarch64"
+                    }
+                }
+            }
         }
     ]
 }

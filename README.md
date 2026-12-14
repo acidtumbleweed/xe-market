@@ -25,7 +25,9 @@ It offers to add itself to your applications.
   `<app> --install`, or for everyone with `--system`). Open, update, uninstall (with or without its data).
   xe-market, xe-control and xe-widget come with phpxe-desktop: they're updated here but never uninstalled from here.
   Every time xe-market opens it reads its sources again and checks for updates; **Open** stays greyed out until it
-  knows whether there's one. **Check for updates** asks each app's signature whether a newer file is out. A
+  knows whether there's one. **Check for updates** asks each app's signature whether a newer file is out, and **Update all (n)** then
+  updates every app that has one, one at a time (apps kept at an older version and installs for everyone are left
+  alone; a failure is said and the rest go on). A
   command-line app (phpxe-desktop's console apps) is installed as a command on your PATH: instead of Open it has
   **Copy command**, to run it in a terminal (greyed out the same way).
 - **Versions** (in an app's details): every version of it, to go back to an older one when an update goes wrong.

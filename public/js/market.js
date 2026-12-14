@@ -142,11 +142,40 @@ function render() {
       state.query ? 'Nothing matches that.' : tab === 'installed' ? 'No phpxe-desktop apps are installed yet.' : 'The sources list no apps (see Sources).')]));
   }
   renderSwitchAll(installed);
+  renderUpdateAll();
   renderSources();
   const open = $('[data-details]').dataset.id;
   if (open && !$('[data-details]').hidden) {
     const app = d.apps.find((a) => a.id === open);
     app ? details(app) : closeDetails();
+  }
+}
+
+// Installed apps an Update button would update now (not kept at a version, not installed for everyone).
+function updatable() {
+  return state.data.apps.filter((a) => hasUpdate(a) && a.listed && a.state === 'available' && !a.installed?.system && !a.held);
+}
+
+function renderUpdateAll() {
+  const b = $('[data-update-all]');
+  const n = state.tab === 'installed' ? updatable().filter((a) => !state.busy.has(a.id)).length : 0;
+  b.hidden = !state.updatingAll && n < 1;
+  b.disabled = state.checking || state.updatingAll;
+  b.textContent = state.updatingAll ? 'Updating…' : `Update all (${n})`;
+}
+
+// Every update out, one app at a time; a failure is said and the rest go on.
+async function updateAll() {
+  const apps = updatable();
+  if (!apps.length) { toast('Everything is up to date.'); return; }
+  if (!confirm(`Update ${apps.length} app${apps.length > 1 ? 's' : ''}?\n\n${apps.map((a) => `• ${a.name}${a.installed.version ? ` ${a.installed.version}` : ''}${a.version ? ` → ${a.version}` : ''}`).join('\n')}\n\nEach is checked like any install; their data stays.`)) return;
+  state.updatingAll = true;
+  renderUpdateAll();
+  try {
+    for (const a of apps) await install(a, undefined, undefined, true);
+  } finally {
+    state.updatingAll = false;
+    await checkUpdates(true);
   }
 }
 
@@ -586,6 +615,7 @@ $('[data-refresh]').addEventListener('click', async (e) => {
   e.target.disabled = false;
 });
 $('[data-check-updates]').addEventListener('click', () => checkUpdates());
+$('[data-update-all]').addEventListener('click', () => updateAll());
 $('[data-add-source]').addEventListener('submit', async (e) => {
   e.preventDefault();
   const input = e.target.elements.url;

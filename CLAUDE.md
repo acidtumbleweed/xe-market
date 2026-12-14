@@ -36,7 +36,7 @@ components/ → build/ by `composer build`), plain JS in public/js/market.js, se
   (fetch.json / runtime/runtime.json); View: `build`, `builds` (kinds with a file here + sizes), `installed.build`;
   `from` records it. Switching = installing the chosen kind over the installed one (same version; held stays held);
   `CheckUpdates` never calls a waiting switch an update. Page: "How it carries PHP" (`buildBox`), Switch to …,
-  Installed tab's Switch every app to … (`switchAll`, one install at a time). Keep the Builds test green.
+  Installed tab's Switch every app to … (`switchAll`, one install at a time; Update all (`updateAll`) works the same over `updatable()`: `hasUpdate`, not held, not system). Keep the Builds test green.
 - **Listings are other people's data**: every entry goes through `Market::Clean()` (ids like phpxe-desktop's, https
   links only, arches `ARCHES`, text cut to size); the page builds everything with textContent (`h()` in market.js),
   never innerHTML. Icons only PNG/JPEG/WebP by magic bytes (`Apps::ImageType`), failures remembered (`.miss`).

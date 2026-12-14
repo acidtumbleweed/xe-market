@@ -51,6 +51,12 @@ final class Storage
         return $out;
     }
 
+    /** Every shared PHP together (<cache>/phpxe-desktop/runtimes): what an uninstall's sweep may free. */
+    public static function SharedTotal(): int
+    {
+        return self::Folder(self::CacheRoot() . '/phpxe-desktop/runtimes');
+    }
+
     /** The shared runtime the newest unpacked version names in its .runtime (16 hex characters), or null. */
     private static function RuntimeOf(string $versions): ?string
     {

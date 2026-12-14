@@ -143,6 +143,8 @@ function render() {
   }
   renderSwitchAll(installed);
   renderUpdateAll();
+  renderUpdateMode();
+  renderBanner();
   renderSources();
   const open = $('[data-details]').dataset.id;
   if (open && !$('[data-details]').hidden) {
@@ -574,6 +576,8 @@ async function trust(app) {
   } catch (e) { toast(e.message, true); }
 }
 
+// Looks now: the sources are read afresh and every installed app asked (POST /api/updates), then the list is drawn
+// again from what was just read. No separate Refresh needed.
 async function checkUpdates(quiet = false) {
   const b = $('[data-check-updates]');
   b.disabled = true;
@@ -581,7 +585,9 @@ async function checkUpdates(quiet = false) {
   render();
   try {
     const r = await api('/api/updates', {});
+    state.status = r.status;
     state.updates = r.updates || {};
+    state.data = await api('/api/apps');
     render();
     const n = state.data.apps.filter(hasUpdate).length;
     if (!quiet) toast(n ? `${n} update${n > 1 ? 's' : ''} out.` : 'Everything is up to date.');
@@ -591,6 +597,66 @@ async function checkUpdates(quiet = false) {
     state.checking = false;
     render();
   }
+}
+
+// What a look in the background found (the tray's, every few hours): shown without reloading anything else.
+async function pollStatus() {
+  if (document.hidden || state.checking || !state.data) return;
+  try {
+    const s = await api('/api/updates/status');
+    const newer = !state.status || s.at > state.status.at;
+    state.status = s;
+    if (!newer) return;
+    state.updates = Object.fromEntries(Object.keys(s.updates).map((id) => [id, true]));
+    state.data = await api('/api/apps');
+    render();
+  } catch {}
+}
+
+const MODES = {
+  off: ['Only when I ask', 'xe-market looks only when you press Check for updates.'],
+  open: ['While xe-market is open', 'It looks when it opens and every few hours while it runs.'],
+  always: ['Always, from the tray', 'It starts at login in the tray, looks every few hours and lets you know when an update is out. Closing the window keeps it in the tray (Quit there ends it).'],
+};
+
+function ago(t) {
+  if (!t) return 'not yet';
+  const m = Math.round((Date.now() / 1000 - t) / 60);
+  return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} d ago`;
+}
+
+function renderUpdateMode() {
+  const box = $('[data-update-mode]');
+  const s = state.status;
+  if (!s) { box.replaceChildren(); return; }
+  const pick = h('select', { 'aria-label': 'Look for updates' }, Object.entries(MODES).map(([k, [label]]) => h('option', { value: k, selected: k === s.mode }, label)));
+  pick.onchange = async () => {
+    pick.disabled = true;
+    try {
+      const r = await api('/api/updates/mode', { mode: pick.value });
+      state.status = r.status;
+      toast(r.note || MODES[r.mode][1], !!r.note);
+    } catch (e) { toast(e.message, true); }
+    pick.disabled = false;
+    renderUpdateMode();
+  };
+  box.replaceChildren(h('span', { class: 'muted small' }, 'Look for updates'), pick,
+    h('span', { class: 'muted small', title: s.error || MODES[s.mode][1] }, s.error ? `Last look failed (${ago(s.at)})` : `Last looked ${ago(s.at)}`));
+}
+
+// A line under the header while updates are out: what, Update all, and a way to the Installed tab.
+function renderBanner() {
+  const b = $('[data-update-banner]');
+  const apps = state.data ? updatable() : [];
+  if (!apps.length || state.tab === 'installed' || state.bannerHidden === apps.map((a) => a.id).join()) { b.hidden = true; return; }
+  const names = apps.map((a) => `${a.name}${a.version ? ` ${a.version}` : ''}`);
+  b.hidden = false;
+  b.replaceChildren(
+    h('span', {}, h('b', {}, apps.length === 1 ? 'An update is out: ' : `${apps.length} updates are out: `), names.slice(0, 4).join(', '), names.length > 4 ? '…' : ''),
+    h('span', { class: 'spacer' }),
+    h('button', { type: 'button', class: 'update', onclick: () => updateAll() }, apps.length === 1 ? 'Update' : 'Update all'),
+    h('button', { type: 'button', onclick: () => { state.tab = 'installed'; render(); } }, 'Show'),
+    h('button', { type: 'button', class: 'plain', 'aria-label': 'Hide', onclick: () => { state.bannerHidden = apps.map((a) => a.id).join(); renderBanner(); } }, '✕'));
 }
 
 async function load(fresh = false) {
@@ -610,7 +676,6 @@ $$('[data-tab]').forEach((b) => b.addEventListener('click', () => { state.tab = 
 $('[data-search]').addEventListener('input', (e) => { state.query = e.target.value.trim(); render(); });
 $('[data-refresh]').addEventListener('click', async (e) => {
   e.target.disabled = true;
-  await load(true);
   await checkUpdates(true);
   e.target.disabled = false;
 });
@@ -640,9 +705,20 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') closeDetails();
 });
 
-// Every time it opens: what was read before at once, then the sources read again, then whether anything has an update.
+// Every time it opens: what was read before at once; then (unless looking is off) the sources read again and every
+// installed app asked in one go; with looking off, the sources only. Then a check made elsewhere (the tray) shows by itself.
 await load();
+state.status = await api('/api/updates/status').catch(() => null);
+render();
 $('[data-refresh]').disabled = true;
-await load(true);
+if (state.status?.mode !== 'off') await checkUpdates(true);
+else {
+  state.updates = Object.fromEntries(Object.keys(state.status?.updates || {}).map((id) => [id, true]));
+  await load(true);
+  state.checking = false;
+  render();
+}
 $('[data-refresh]').disabled = false;
-checkUpdates(true);
+setInterval(pollStatus, 60_000);
+document.addEventListener('visibilitychange', pollStatus);
+window.addEventListener('focus', pollStatus);

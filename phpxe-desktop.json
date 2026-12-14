@@ -30,6 +30,12 @@
         "watch": ["pages", "components", "src", "public"],
         "run": ["vendor/bin/phpxe build pages build --config=phpxe.json --format=php"]
     },
+    "background": {
+        "tray": true,
+        "keepRunning": false,
+        "onStart": "/api/tick?start=1",
+        "timer": { "path": "/api/tick", "minutes": 30 }
+    },
     "install": {
         "prompt": true,
         "categories": ["System", "PackageManager"]

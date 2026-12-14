@@ -168,3 +168,10 @@ input:focus-visible, button:focus-visible, .card:focus-visible { outline: 2px so
 .build input { margin-top: 4px; }
 .switch-all { display: flex; align-items: center; gap: 8px; margin-left: auto; }
 .switch-all[hidden] { display: none; }
+
+/* Updates: a line under the header while some are out, and how often to look (Installed tab). */
+.banner { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 8px 20px; background: var(--raise); border-bottom: 1px solid var(--warn); }
+.banner[hidden] { display: none; }
+.banner button.plain { background: none; border-color: transparent; color: var(--muted); }
+.update-mode { justify-content: flex-start; gap: 8px; }
+.update-mode select { max-width: 100%; }

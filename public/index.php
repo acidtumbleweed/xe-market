@@ -10,6 +10,10 @@
  *   GET  /api/versions?id=    a listed app's versions (to go back to an older one), each with its changes and needs
  *   GET  /api/plan?id=[&version=]  what installing it would fetch first (Needs::Plan)
  *   GET  /api/progress?id=    how an install is going
+ *   GET  /api/updates/status  what the last look for updates found (and the setting)
+ *   GET  /api/tick[?start=1]  from the launcher (background.onStart / timer): look for updates when it's time, tell about new ones
+ *   POST /api/updates         look now (the sources read afresh, then every installed app)
+ *   POST /api/updates/mode {mode}   off | open | always (in the tray from login)
  *   GET  /icon?id=            an app's icon
  *   GET  /screenshot?id=&n=   a listed app's screenshot
  *   POST /api/install (version = a chosen one, held there; build = the kind of file, remembered; what it needs first)|build (choose the kind of
@@ -30,6 +34,7 @@ use XeMarket\Installed;
 use XeMarket\Market;
 use XeMarket\NeedsException;
 use XeMarket\Settings;
+use XeMarket\Updates;
 
 require __DIR__ . '/../vendor/autoload.php';
 
@@ -41,7 +46,9 @@ $cacheDir = $desktop ? Desktop::CacheDir() : (getenv('XEMARKET_CACHE') ?: __DIR_
 
 $settings = new Settings($dataDir . '/settings.json');
 $market = new Market($settings, $cacheDir);
-$apps = new Apps($market, new Installed(), $settings, $cacheDir);
+$installed = new Installed();
+$apps = new Apps($market, $installed, $settings, $cacheDir);
+$updates = new Updates($apps, $market, $installed, $settings, $cacheDir);
 
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 $path = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH);
@@ -80,13 +87,14 @@ if ($method === 'POST')
     {
         match ($path) {
             '/api/install' => json_out(['ok' => true] + ((str_in($b, 'build') !== '' ? $market->Choose($id, str_in($b, 'build')) : null) ?? [])
-                + $apps->InstallWithNeeds($id, !empty($b['allowOlder']), str_in($b, 'version') ?: null)),
+                + $apps->InstallWithNeeds($id, !empty($b['allowOlder']), str_in($b, 'version') ?: null) + (($updates->Forget($id)) ?? [])),
             '/api/build' => json_out(['ok' => true] + ($market->Choose($id, str_in($b, 'build') ?: null) ?? [])),
             '/api/unhold' => json_out(['ok' => true] + ($apps->Release($id) ?? [])),
-            '/api/uninstall' => json_out(['ok' => true, 'out' => $apps->Uninstall($id, !empty($b['purge']), !empty($b['evenIfNeeded']))]),
+            '/api/uninstall' => json_out(['ok' => true, 'out' => $apps->Uninstall($id, !empty($b['purge']), !empty($b['evenIfNeeded']))] + (($updates->Forget($id)) ?? [])),
             '/api/open' => json_out(['ok' => true] + ($apps->Open($id) ?? [])),
             '/api/trust' => json_out(['ok' => true] + ($apps->Trust($id) ?? [])),
-            '/api/updates' => json_out(['ok' => true, 'updates' => $apps->CheckUpdates()]),
+            '/api/updates' => json_out(['ok' => true, 'status' => $st = $updates->Check(), 'updates' => array_map(fn() => true, $st['updates'])]),
+            '/api/updates/mode' => json_out(['ok' => true] + $updates->SetMode(str_in($b, 'mode')) + ['status' => $updates->Public()]),
             '/api/sources/add' => json_out(['ok' => true, 'source' => array_diff_key($market->AddSource(str_in($b, 'url')), ['apps' => 1])]),
             '/api/sources/remove' => json_out(['ok' => true] + ($market->RemoveSource(str_in($b, 'url')) ?? [])),
             '/api/sources/move' => json_out(['ok' => true] + ($market->MoveSource(str_in($b, 'url'), (int)($b['by'] ?? 0)) ?? [])),
@@ -102,6 +110,18 @@ if ($method === 'POST')
     {
         json_out(['error' => $e->getMessage()], 422);
     }
+}
+
+if ($path === '/api/updates/status')
+    json_out($updates->Public());
+
+if ($path === '/api/tick')
+{
+    // The launcher's own GET (it carries the run's token like the windows do); nothing it answers matters.
+    ignore_user_abort(true);
+    set_time_limit(0);
+    $updates->Tick(!empty($_GET['start']));
+    json_out(['ok' => true]);
 }
 
 if ($path === '/api/apps')

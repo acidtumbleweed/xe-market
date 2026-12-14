@@ -18,6 +18,7 @@ use XeMarket\Payload;
 use XeMarket\Proc;
 use XeMarket\Settings;
 use XeMarket\Signature;
+use XeMarket\Updates;
 
 require __DIR__ . '/../vendor/autoload.php';
 
@@ -282,6 +283,73 @@ test('Install: checks the signature and the app, installs, pins the key; uninsta
 
     ok(str_contains($apps->Uninstall('com.example.fake', true), 'uninstalled --purge'), 'ran --uninstall --purge');
     same(null, (new Installed())->Find('com.example.fake'));
+    Http::$transport = null;
+});
+
+test('Updates: looks by itself (off/open/always), says so once per version, forgets what was installed', function () use ($tmp) {
+    $kp = keypair();
+    $arch = Market::Arch();
+    fake_app("$tmp/u1", 'com.example.upd', '1.0.0', 'Upd');
+    $files = ['https://m.example/upd' => "$tmp/u1", 'https://m.example/upd.sig' => sign_text("$tmp/u1", $kp)];
+    $app = ['id' => 'com.example.upd', 'name' => 'Upd', 'version' => '1.0.0', 'keys' => [$kp[1]], 'downloads' => [$arch => ['url' => 'https://m.example/upd']]];
+    market_with($app, $files);
+    [$apps, $settings] = apps_for("$tmp/u");
+    $market = new Market($settings, "$tmp/u/cache");
+    $apps->Install('com.example.upd');
+    $calls = [];
+    Updates::$desktop = function ($what, $args) use (&$calls) { $calls[] = [$what, $args]; return true; };
+    $u = new Updates($apps, $market, new Installed(), $settings, "$tmp/u/cache");
+
+    same('open', $u->Mode());
+    same(['mode' => 'always', 'note' => ''], $u->SetMode('always'));
+    same([['keepRunning', ['on' => true]], ['autostart', ['on' => true]]], $calls);
+    same('always', $settings->Get('updates'));
+    throws(fn() => $u->SetMode('sometimes'), 'off, open or always');
+
+    // At start nothing was looked at yet: it looks; nothing out = no notification, the tray calm.
+    $calls = [];
+    $u->Tick(true);
+    ok($u->Status()['at'] > 0, 'it looked');
+    same([], $u->Status()['updates']);
+    same([], array_filter($calls, fn($c) => $c[0] === 'notify'));
+
+    // A new version in the listing: a timer tick isn't due yet (looked just now); a check finds it without a Refresh.
+    fake_app("$tmp/u2", 'com.example.upd', '1.1.0', 'Upd');
+    $files['https://m.example/upd'] = "$tmp/u2";
+    $files['https://m.example/upd.sig'] = sign_text("$tmp/u2", $kp);
+    $files['https://m.example/apps.json'] = json_encode(['format' => 'xe-market', 'name' => 'M', 'apps' => [['version' => '1.1.0'] + $app]]);
+    $u->Tick(false);
+    same([], $u->Status()['updates'], 'not due');
+    $st = $u->Check();
+    same(['com.example.upd' => ['name' => 'Upd', 'version' => '1.1.0', 'from' => '1.0.0']], $st['updates']);
+
+    // Told once: a notification and the tray asking; the next tick says nothing new.
+    $calls = [];
+    $u->Tell();
+    $notes = array_values(array_filter($calls, fn($c) => $c[0] === 'notify'));
+    same(1, count($notes));
+    ok(str_contains($notes[0][1]['body'], 'Upd 1.1.0'), 'names it');
+    ok(in_array(['tray', ['tooltip' => 'xe-market: 1 update out', 'attention' => true]], $calls, true), 'the tray asks');
+    $calls = [];
+    $u->Tick(false);
+    same([], array_filter($calls, fn($c) => $c[0] === 'notify'), 'told once');
+
+    // Installing it forgets it (no network) and calms the tray.
+    $calls = [];
+    $apps->Install('com.example.upd');
+    $u->Forget('com.example.upd');
+    same([], $u->Status()['updates']);
+    ok(in_array(['tray', ['tooltip' => 'xe-market', 'attention' => false]], $calls, true), 'the tray is calm');
+
+    // Off: ticks never look.
+    $u->SetMode('off');
+    same('off', $settings->Get('updates'));
+    @unlink("$tmp/u/cache/updates.json");
+    $u->Tick(true);
+    same(0, $u->Status()['at'], 'off never looks');
+    $u->SetMode('open');
+    same(null, $settings->Get('updates'), 'the default isn\'t written');
+    Updates::$desktop = null;
     Http::$transport = null;
 });
 

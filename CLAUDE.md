@@ -51,6 +51,14 @@ components/ → build/ by `composer build`), plain JS in public/js/market.js, se
   `--phpxe-purge` (every other argument is the app's), chosen from the manifest (Install) or the record's `kind`
   (Uninstall); `Installed` reads `kind`/`command` and, with no .desktop, the name from the file's manifest; `Open`
   refuses them (the page shows Copy command). Listing `kind` is only for the card before install.
+- **Updates by themselves** = `Updates` (setting `updates` off|open|always, default open; <cache>/updates.json = at,
+  updates, error, `told` (id@version already notified)): `Check()` = `ReadAll(true)` + `Apps::CheckUpdates` (POST
+  /api/updates, the page's Check for updates and ↻ Refresh); `Tick($start)` from the launcher (manifest
+  `background.onStart` /api/tick?start=1, `background.timer` /api/tick every 30 min: needs phpxe-desktop ≥ 0.5.24 to
+  build) looks when due (`EVERY`), `Tell()` notifies once per version + tray tooltip/attention; `SetMode` sets
+  phpxe-desktop's `app.keepRunning` + `app.autostart` (always = on); everything reaches phpxe-desktop through
+  `Desktop::Call` (the bundled library may be older); tests set `Updates::$desktop`. Install/uninstall `Forget($id)`.
+  Page: `[data-update-mode]`, `[data-update-banner]`, `pollStatus()` (every minute + focus) redraws when `at` changes.
 - **Space** = `Storage::Of` (an installed app's file + <cache>/<id>/versions (the copy it runs from; its shared PHP in <cache>/phpxe-desktop/runtimes is `php`, outside `total`, counted once via `Storage::Shared`) + the rest of its cache +
   <data>/<id>; read only, `MAX_FILES`), GET /api/storage[?id=]; cards show the download size before install (a listing's `size`, else `Apps::Sizes` from its GitHub release via `Market::Versions`, GET /api/sizes, fetched after the page is up).
 - **HTTP** = `Http` (https only, redirects followed; tests set `Http::$transport`). Installs are one long POST

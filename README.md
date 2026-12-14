@@ -25,11 +25,19 @@ It offers to add itself to your applications.
   `<app> --install`, or for everyone with `--system`). Open, update, uninstall (with or without its data).
   xe-market, xe-control and xe-widget come with phpxe-desktop: they're updated here but never uninstalled from here.
   Every time xe-market opens it reads its sources again and checks for updates; **Open** stays greyed out until it
-  knows whether there's one. **Check for updates** asks each app's signature whether a newer file is out, and **Update all (n)** then
+  knows whether there's one. **Check for updates** (and ↻ Refresh, which is the same now) reads the lists afresh and asks each app's
+  signature whether a newer file is out, in one go, and **Update all (n)** then
   updates every app that has one, one at a time (apps kept at an older version and installs for everyone are left
   alone; a failure is said and the rest go on). A
   command-line app (phpxe-desktop's console apps) is installed as a command on your PATH: instead of Open it has
   **Copy command**, to run it in a terminal (greyed out the same way).
+- **Looking for updates by itself** (Installed tab, *Look for updates*): **Only when I ask**; **While xe-market is
+  open** (the default: when it opens and every 3 hours while it runs); **Always, from the tray** (xe-market starts at
+  login in the tray, keeps running there when its window closes, looks every few hours and sends a notification once
+  per new version; the tray icon asks for attention while updates are out; Quit in the tray ends it). A banner under
+  the header names what's out with **Update all**, and a look made in the tray shows in an open window by itself.
+  The launcher calls `/api/tick` at start (`background.onStart`) and every 30 minutes (`background.timer`, phpxe-desktop
+  0.5.24 or newer); `Updates` decides whether it's time.
 - **Versions** (in an app's details): every version of it, to go back to an older one when an update goes wrong.
   An older version goes through every check below, like any install, and is **kept** there (no updates offered)
   until you choose **Let it update**. Its data stays as the newer version left it.
@@ -193,6 +201,7 @@ phpxe-desktop's data and cache folders).
 | `public/js/market.js`, `public/app.css` | The page (Discover, Installed, Sources, details, progress) |
 | `pages/`, `components/` | phpxe templates (`composer build` → `build/`) |
 | `src/Market.php` | Sources, reading and cleaning lists (`Clean()`), the bundled copy |
+| `src/Updates.php` | Looking for updates by itself: the setting, ticks, notifications, the tray |
 | `src/Apps.php` | Install (every check above), uninstall, open, trust a new key, updates, progress, icons and screenshots |
 | `src/Signature.php` | phpxe-desktop's `.sig` format, checked with sodium (sodium_compat when missing) |
 | `src/Payload.php` | Reads an app file's `phpxe-desktop.json` without running it |

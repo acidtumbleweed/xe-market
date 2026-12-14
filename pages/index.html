@@ -8,8 +8,9 @@
             <button type="button" role="tab" data-tab="sources">Sources</button>
         </nav>
         <input type="search" placeholder="Search apps" data-search aria-label="Search apps">
-        <button type="button" data-refresh title="Read the sources again">↻ Refresh</button>
+        <button type="button" data-refresh title="Read the sources again and look for updates">↻ Refresh</button>
     </header>
+    <div class="banner" data-update-banner hidden></div>
 
     <main class="main">
         <section data-panel="discover">
@@ -23,6 +24,7 @@
                 <button type="button" class="update" data-update-all hidden>Update all</button>
                 <button type="button" data-check-updates>Check for updates</button>
             </div>
+            <div class="bar update-mode" data-update-mode></div>
             <div class="grid" data-grid="installed"></div>
         </section>
         <section data-panel="sources" hidden>

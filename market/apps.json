@@ -309,6 +309,73 @@
             }
         },
         {
+            "id": "com.acidtumbleweed.xecell",
+            "name": "xe-cell",
+            "summary": "A fast spreadsheet: formulas, tables, highlight rules, themes, and an assistant that builds your sheets.",
+            "description": "A spreadsheet that opens at once and recalculates as you type: formulas with the usual operators and 76 functions (SUM, SUMIFS, IF, XLOOKUP, INDEX/MATCH, text and dates), references across sheets, whole columns and rows, errors that flow through. Tables with filters, sorting, total rows and calculated columns (Table[Price], [@Qty]); highlight rules, data bars and colour scales; dropdown lists; number formats and cell styles; right-click menus to insert and delete rows and columns. A formula builder helps as you type: argument help, suggestions, coloured outlines, click a cell to put it in. Every workbook has a theme of its own (font, text size, rows, colours, light or dark). Saves .cells files, opens and exports CSV. With xe-agent installed, the assistant reads your sheet and builds or changes it on request, every step undoable.",
+            "publisher": "acidtumbleweed",
+            "keys": [
+                "a691a0359ebc16447cc4d515aaae7cdacd975dac9879ca2dcb6aca55b680cb65",
+                "262f6be98880bbfe4cb7989ef591baaf91a5d389d44825935d228fd8b6aaec9b"
+            ],
+            "homepage": "https://github.com/acidtumbleweed/xe-cell",
+            "repository": "https://github.com/acidtumbleweed/xe-cell",
+            "icon": "https://raw.githubusercontent.com/acidtumbleweed/xe-cell/main/icon.png",
+            "license": "MIT",
+            "categories": [
+                "Office",
+                "Utility"
+            ],
+            "downloads": {
+                "x86_64": {
+                    "url": "https://github.com/acidtumbleweed/xe-cell/releases/latest/download/xe-cell-linux-x86_64"
+                },
+                "aarch64": {
+                    "url": "https://github.com/acidtumbleweed/xe-cell/releases/latest/download/xe-cell-linux-aarch64"
+                }
+            },
+            "screenshots": [
+                {
+                    "url": "https://raw.githubusercontent.com/acidtumbleweed/xe-cell/main/docs/screenshots/budget.png",
+                    "caption": "A table with totals, formulas, formats and highlight rules"
+                },
+                {
+                    "url": "https://raw.githubusercontent.com/acidtumbleweed/xe-cell/main/docs/screenshots/assistant.png",
+                    "caption": "The assistant builds the sheet you describe"
+                },
+                {
+                    "url": "https://raw.githubusercontent.com/acidtumbleweed/xe-cell/main/docs/screenshots/formula.png",
+                    "caption": "The formula builder helps as you type"
+                },
+                {
+                    "url": "https://raw.githubusercontent.com/acidtumbleweed/xe-cell/main/docs/screenshots/theme.png",
+                    "caption": "A theme per workbook: fonts, sizes, rows and colours"
+                },
+                {
+                    "url": "https://raw.githubusercontent.com/acidtumbleweed/xe-cell/main/docs/screenshots/night.png",
+                    "caption": "Night, with the right-click menu"
+                }
+            ],
+            "builds": {
+                "fetched": {
+                    "x86_64": {
+                        "url": "https://github.com/acidtumbleweed/xe-cell/releases/latest/download/xe-cell-fetched-linux-x86_64"
+                    },
+                    "aarch64": {
+                        "url": "https://github.com/acidtumbleweed/xe-cell/releases/latest/download/xe-cell-fetched-linux-aarch64"
+                    }
+                },
+                "system": {
+                    "x86_64": {
+                        "url": "https://github.com/acidtumbleweed/xe-cell/releases/latest/download/xe-cell-system-linux-x86_64"
+                    },
+                    "aarch64": {
+                        "url": "https://github.com/acidtumbleweed/xe-cell/releases/latest/download/xe-cell-system-linux-aarch64"
+                    }
+                }
+            }
+        },
+        {
             "id": "com.acidtumbleweed.xedeploy",
             "name": "xe-deploy",
             "summary": "Follow your projects and release them without typing git commands.",

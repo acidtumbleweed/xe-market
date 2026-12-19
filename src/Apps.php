@@ -46,8 +46,8 @@ final class Apps
     public function View(bool $fresh = false): array
     {
         $sources = $this->market->ReadAll($fresh);
-        $listed = $this->market->Apps(false, $sources);
         $here = $this->installed->All();
+        $listed = $this->AdoptKinds($this->market->Apps(false, $sources), $here, $sources);
         $arch = Market::Arch();
         $apps = [];
         foreach ($listed as $id => $a)
@@ -61,6 +61,29 @@ final class Apps
             'sources' => array_map(fn($s) => array_diff_key($s, ['apps' => 1]) + ['count' => count($s['apps'])], $sources),
             'defaultSources' => $this->market->Sources() === Market::DEFAULT_SOURCES,
         ];
+    }
+
+    /**
+     * An installed file of a kind the person never chose here (installed by hand, or before kinds could be chosen)
+     * counts as their choice when its listing offers that kind: updates then follow the kind they have, instead of
+     * standing as a switch to the listing's default that nobody asked for. Returns the listings as the choices stand.
+     */
+    private function AdoptKinds(array $listed, array $here, ?array $sources = null): array
+    {
+        $adopted = false;
+        foreach ($here as $id => $i)
+        {
+            $a = $listed[$id] ?? null;
+            if ($a === null || !$i['present'] || $this->market->Chosen($id) !== null)
+                continue;
+            $kind = Payload::Build($i['file']);
+            if ($kind !== null && $kind !== $a['build'] && isset($a['builds'][$kind]))
+            {
+                $this->market->Choose($id, $kind);
+                $adopted = true;
+            }
+        }
+        return $adopted ? $this->market->Apps(false, $sources) : $listed;
     }
 
     private function Describe(?array $a, ?array $i, string $arch): array
@@ -474,9 +497,10 @@ final class Apps
     public function CheckUpdates(): array
     {
         $out = [];
-        $listed = $this->market->Apps();
+        $here = $this->installed->All();
+        $listed = $this->AdoptKinds($this->market->Apps(), $here);
         $arch = Market::Arch();
-        foreach ($this->installed->All() as $id => $i)
+        foreach ($here as $id => $i)
         {
             $a = $listed[$id] ?? null;
             $d = $a['downloads'][$arch] ?? null;

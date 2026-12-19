@@ -145,8 +145,8 @@ A market is one JSON file served over https:// (a GitHub repository's raw file w
   PHP (phpxe-desktop's `build.mode`): `bundled` (PHP inside: the biggest, runs anywhere), `fetched` (no PHP inside: the
   newest PHP on the computer that fits, else one downloaded once and shared) and `system` (this computer's PHP).
   `build` says what `downloads` is (`bundled` when left out); `builds` lists the others, each like `downloads`. A
-  `versions` entry takes `builds` too. People choose per app under "How it carries PHP" (remembered; the publisher's
-  `build` until they do); an installed app switches with **Switch to …** (the same app as the other kind of file: its
+  `versions` entry takes `builds` too. People choose per app under "How it carries PHP" (remembered; until they do, the kind of the file
+  already installed when the listing offers it, else the publisher's `build`); an installed app switches with **Switch to …** (the same app as the other kind of file: its
   data stays), and **Switch every app to …** on the Installed tab does that for every app that offers it. With GitHub
   links, older versions are found by the chosen kind's file names.
 - `requires: ["packed"]` (optional, for the whole list): installs refuse an app whose file doesn't carry its code packed.

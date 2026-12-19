@@ -577,9 +577,23 @@ test('Builds: a listing offers kinds of file; the chosen one is installed, an in
 
     throws(fn() => $market->Choose('com.example.sw', 'weird'), 'one of');
     throws(fn() => $market->Choose('../x', 'fetched'), 'app id');
+    // Nothing chosen but a fetched file installed (by hand, or before kinds could be chosen): that kind is adopted as
+    // the choice, so its updates are its own kind's, never a switch to the listing's default nobody asked for.
     $market->Choose('com.example.sw', null);
-    same('bundled', $view()['build'], 'back to the listing\'s');
+    market_with(array_diff_key($app, ['version' => 1]), $files); // no version listed: the signatures tell
+    same('fetched', $view()['build'], 'the installed file\'s kind stands as the choice');
+    same('fetched', $market->Chosen('com.example.sw'), 'recorded, so installs and versions follow it too');
+    same(['com.example.sw' => false], $apps->CheckUpdates(), 'the same fetched file: no update');
+    fake_app("$tmp/sw-fetched2", 'com.example.sw', '1.0.1', 'Sw', false, 'window', [], ['fetch.json' => '{"name":"php-8.4.28-b1"}']);
+    $files["$gh/latest/download/sw-fetched-linux-$arch"] = "$tmp/sw-fetched2";
+    $files["$gh/latest/download/sw-fetched-linux-$arch.sig"] = sign_text("$tmp/sw-fetched2", $kp);
+    same(['com.example.sw' => true], $apps->CheckUpdates(), 'a newer fetched file is an update');
+    same('1.0.1', $apps->Install('com.example.sw')['version']);
+    same('fetched', $view()['installed']['build'], 'updated as the kind it was');
     $apps->Uninstall('com.example.sw', true);
+    $market->Choose('com.example.sw', null);
+    market_with($app, $files);
+    same('bundled', $view()['build'], 'nothing installed: back to the listing\'s');
     Http::$transport = null;
 });
 

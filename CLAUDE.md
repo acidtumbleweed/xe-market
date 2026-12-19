@@ -34,7 +34,9 @@ components/ → build/ by `composer build`), plain JS in public/js/market.js, se
   POST /api/build, or `build` on POST /api/install) via `WithBuild` (its downloads and versions; GitHub versions by
   that kind's asset names), so Install/Needs/Versions/Sizes need nothing more. `Payload::Build` reads a file's kind
   (fetch.json / runtime/runtime.json); View: `build`, `builds` (kinds with a file here + sizes), `installed.build`;
-  `from` records it. Switching = installing the chosen kind over the installed one (same version; held stays held);
+  `from` records it. **Nothing chosen + an installed file of another listed kind (installed by hand, or before kinds
+  existed) = that kind is adopted as the choice** (`Apps::AdoptKinds`, in View and CheckUpdates), so its updates are its
+  own kind's and it never stands as a switch nobody asked for. Switching = installing the chosen kind over the installed one (same version; held stays held);
   `CheckUpdates` never calls a waiting switch an update. Page: "How it carries PHP" (`buildBox`), Switch to …,
   Installed tab's Switch every app to … (`switchAll`, one install at a time; Update all (`updateAll`) works the same over `updatable()`: `hasUpdate`, not held, not system). Keep the Builds test green.
 - **Listings are other people's data**: every entry goes through `Market::Clean()` (ids like phpxe-desktop's, https

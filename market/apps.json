@@ -773,6 +773,77 @@
                     }
                 }
             }
+        },
+        {
+            "id": "com.acidtumbleweed.xeweb",
+            "name": "xe-web",
+            "summary": "Web sites as desktop apps: each with its own window, tabs, icon, menu entry and storage.",
+            "description": "Type a site's address and xe-web looks it up: its name, description, colour and icons (you pick the icon and the name). From then on the site is an app of its own: an entry in the applications menu with the site's icon, a window the dock groups under that icon, and storage separate from every other site and from your browser. The window is a thin bar of tabs over the site: links the site opens in a new window become a tab when they're for the same site (a middle click opens it behind, a pop-up in front) and a window of their own when they're for another site; the usual keys work (Ctrl+T, Ctrl+W, Ctrl+Tab, Alt+←, F11…). The manager shows what each site keeps on disk, cache and site data apart, clears a cache on its own, renames a site, refreshes its icon, and takes a site out keeping or deleting its data: kept data comes back when you add the site again.",
+            "publisher": "acidtumbleweed",
+            "keys": [
+                "a691a0359ebc16447cc4d515aaae7cdacd975dac9879ca2dcb6aca55b680cb65",
+                "262f6be98880bbfe4cb7989ef591baaf91a5d389d44825935d228fd8b6aaec9b"
+            ],
+            "homepage": "https://github.com/acidtumbleweed/xe-web",
+            "repository": "https://github.com/acidtumbleweed/xe-web",
+            "icon": "https://raw.githubusercontent.com/acidtumbleweed/xe-web/main/icon.png",
+            "license": "MIT",
+            "categories": [
+                "Network",
+                "Utility"
+            ],
+            "downloads": {
+                "x86_64": {
+                    "url": "https://github.com/acidtumbleweed/xe-web/releases/latest/download/xe-web-linux-x86_64"
+                },
+                "aarch64": {
+                    "url": "https://github.com/acidtumbleweed/xe-web/releases/latest/download/xe-web-linux-aarch64"
+                }
+            },
+            "screenshots": [
+                {
+                    "url": "https://raw.githubusercontent.com/acidtumbleweed/xe-web/main/docs/screenshots/sites.png",
+                    "caption": "Your sites: icon, address, what each keeps on disk"
+                },
+                {
+                    "url": "https://raw.githubusercontent.com/acidtumbleweed/xe-web/main/docs/screenshots/window.png",
+                    "caption": "A site in its own window, with tabs"
+                },
+                {
+                    "url": "https://raw.githubusercontent.com/acidtumbleweed/xe-web/main/docs/screenshots/lookup.png",
+                    "caption": "Adding a site: pick its icon and name"
+                },
+                {
+                    "url": "https://raw.githubusercontent.com/acidtumbleweed/xe-web/main/docs/screenshots/menu.png",
+                    "caption": "A site's menu: rename, start address, icon, cache, menu entry"
+                },
+                {
+                    "url": "https://raw.githubusercontent.com/acidtumbleweed/xe-web/main/docs/screenshots/remove.png",
+                    "caption": "Taking a site out: keep its data or delete it"
+                },
+                {
+                    "url": "https://raw.githubusercontent.com/acidtumbleweed/xe-web/main/docs/screenshots/sites-dark.png",
+                    "caption": "The manager in the dark"
+                }
+            ],
+            "builds": {
+                "fetched": {
+                    "x86_64": {
+                        "url": "https://github.com/acidtumbleweed/xe-web/releases/latest/download/xe-web-fetched-linux-x86_64"
+                    },
+                    "aarch64": {
+                        "url": "https://github.com/acidtumbleweed/xe-web/releases/latest/download/xe-web-fetched-linux-aarch64"
+                    }
+                },
+                "system": {
+                    "x86_64": {
+                        "url": "https://github.com/acidtumbleweed/xe-web/releases/latest/download/xe-web-system-linux-x86_64"
+                    },
+                    "aarch64": {
+                        "url": "https://github.com/acidtumbleweed/xe-web/releases/latest/download/xe-web-system-linux-aarch64"
+                    }
+                }
+            }
         }
     ]
 }

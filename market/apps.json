@@ -844,6 +844,73 @@
                     }
                 }
             }
+        },
+        {
+            "id": "com.acidtumbleweed.xevault",
+            "name": "xe-vault",
+            "summary": "Your passwords in the encrypted vault on your own removable drive, each with a copy button.",
+            "description": "Plug in the drive that holds your vault, type its one password, and your passwords are there: by category if you like, each with a Copy button that takes the password back out of the clipboard after a while. Add, edit, search and generate them; nothing is kept on the computer, and pulling the drive out locks the app. It uses the drive vault xe-agent defined (the same xe-vault/ folder on the drive, the same password), so your passwords travel with every xe app's things on one stick.",
+            "publisher": "acidtumbleweed",
+            "keys": [
+                "a691a0359ebc16447cc4d515aaae7cdacd975dac9879ca2dcb6aca55b680cb65",
+                "262f6be98880bbfe4cb7989ef591baaf91a5d389d44825935d228fd8b6aaec9b"
+            ],
+            "homepage": "https://github.com/acidtumbleweed/xe-vault",
+            "repository": "https://github.com/acidtumbleweed/xe-vault",
+            "icon": "https://raw.githubusercontent.com/acidtumbleweed/xe-vault/main/icon.png",
+            "license": "MIT",
+            "categories": [
+                "Utility",
+                "Security"
+            ],
+            "downloads": {
+                "x86_64": {
+                    "url": "https://github.com/acidtumbleweed/xe-vault/releases/latest/download/xe-vault-linux-x86_64"
+                },
+                "aarch64": {
+                    "url": "https://github.com/acidtumbleweed/xe-vault/releases/latest/download/xe-vault-linux-aarch64"
+                }
+            },
+            "screenshots": [
+                {
+                    "url": "https://raw.githubusercontent.com/acidtumbleweed/xe-vault/main/docs/screenshots/all.png",
+                    "caption": "All your passwords, by category, each with a copy button"
+                },
+                {
+                    "url": "https://raw.githubusercontent.com/acidtumbleweed/xe-vault/main/docs/screenshots/lock.png",
+                    "caption": "The lock screen: the drives plugged in, the vault's password"
+                },
+                {
+                    "url": "https://raw.githubusercontent.com/acidtumbleweed/xe-vault/main/docs/screenshots/category.png",
+                    "caption": "One category"
+                },
+                {
+                    "url": "https://raw.githubusercontent.com/acidtumbleweed/xe-vault/main/docs/screenshots/edit-light.png",
+                    "caption": "Editing a password, with the generator"
+                },
+                {
+                    "url": "https://raw.githubusercontent.com/acidtumbleweed/xe-vault/main/docs/screenshots/all-light.png",
+                    "caption": "In the light"
+                }
+            ],
+            "builds": {
+                "fetched": {
+                    "x86_64": {
+                        "url": "https://github.com/acidtumbleweed/xe-vault/releases/latest/download/xe-vault-fetched-linux-x86_64"
+                    },
+                    "aarch64": {
+                        "url": "https://github.com/acidtumbleweed/xe-vault/releases/latest/download/xe-vault-fetched-linux-aarch64"
+                    }
+                },
+                "system": {
+                    "x86_64": {
+                        "url": "https://github.com/acidtumbleweed/xe-vault/releases/latest/download/xe-vault-system-linux-x86_64"
+                    },
+                    "aarch64": {
+                        "url": "https://github.com/acidtumbleweed/xe-vault/releases/latest/download/xe-vault-system-linux-aarch64"
+                    }
+                }
+            }
         }
     ]
 }

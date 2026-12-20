@@ -9,8 +9,8 @@ The whole path:
 
 ```
 install.sh (phpxe-desktop, xe-market, xe-control, xe-widget)  →  xe-market installs xe-developer and xe-deploy
-  └► xe-developer: New app → your own id, build.protect "pack" → Put it on GitHub… (your account, topic built-with-phpxe)
-        └► copy in release.yml, bin/release.sh and phpxe-update.yml; xe-deploy: Signing keys → the secret on your repository
+  └► xe-developer: New app → your own id; its release files and build.protect "pack" come with it
+        └► Put it on GitHub… (your account or organisation/name, topic built-with-phpxe); xe-deploy: Signing keys → the secret on your repository
               └► xe-deploy: Release vX → the tag → GitHub builds and signs the files → the release
                     └► your apps.json (your keys, releases/latest links) at an https address → people: Sources → Add source
                           (or a pull request adding the entry to market/apps.json here)
@@ -51,28 +51,26 @@ xe-developer → **New app or site**, from a template. Yours to choose:
 
 - **The id**: a reverse domain name of yours, `com.yourcompany.notes` (letters, digits, `-`, `_` and dots). Ids are
   how xe-market tells apps apart and remembers each one's keys, so never take someone else's.
-- **In `phpxe-desktop.json`**: `"build": { "protect": "pack" }`, so the file carries the code in one phar and no
-  source is unpacked onto anyone's computer. The template leaves `protect` unset; the default market only installs
-  packed apps (`"requires": ["packed"]`) and xe-deploy refuses to release an unpacked one, so set it from the start.
-  `"install": { "prompt": true }` makes a downloaded file offer to install itself.
+- **In `phpxe-desktop.json`**: xe-developer sets `"build": { "protect": "pack" }` for you, so the file carries the
+  code in one phar and no source is unpacked onto anyone's computer (the default market only installs packed apps,
+  `"requires": ["packed"]`, and xe-deploy refuses to release an unpacked one). `"install": { "prompt": true }` makes a
+  downloaded file offer to install itself.
 
-**Put it on GitHub…** on the app's Git tab (after the first commit) creates the repository on your account from the
-folder, pushes, and gives it the topic `built-with-phpxe`. It takes a repository name, not `organisation/name`: for a
-repository in an organisation, create it on GitHub and in the tab's terminal run
-`git remote add origin https://github.com/<org>/<name>.git` and `git push -u origin main`, then add the topic on the
-repository's page (the gear next to About).
+**Put it on GitHub…** on the app's Git tab (after the first commit) creates the repository from the folder, on your
+account or as `organisation/name`, pushes, and gives it the topic `built-with-phpxe`.
 
 ## 3. Release files that xe-market will install
 
-Three files your repository needs. No tool writes them yet: copy them from any xe-* app, unchanged
-([xe-vault](https://github.com/acidtumbleweed/xe-vault) is a small one).
+Three files your repository needs. xe-developer writes them: a desktop app made there has them from the start, and
+an app from before gets them with **Add release files** on its page (nothing already there is touched). They are the
+same files every xe-* app has ([xe-vault](https://github.com/acidtumbleweed/xe-vault) is a small one to compare with).
 
 - `bin/release.sh`: builds `<command>-linux-<arch>` (its own PHP inside), `<command>-fetched-linux-<arch>` and
   `<command>-system-linux-<arch>`, each with `.sha256` and, when signed, `.sig`. Works on your own computer too.
 - `.github/workflows/release.yml`: on a pushed tag `v<version>`, builds on an x86_64 and an aarch64 runner (it
   downloads phpxe-desktop's release, checks it and runs `bin/release.sh`) and attaches everything to a GitHub release.
-  It needs the repository's own token and the secret below, nothing else. Keep `bin/release.sh` in `build.exclude`
-  as xe-vault does, so it isn't shipped inside the app.
+  It needs the repository's own token and the secret below, nothing else. xe-developer also keeps `bin/release.sh`
+  and `dist/` in `build.exclude`, so neither is shipped inside the app.
 - `.github/workflows/phpxe-update.yml`: section 7.
 
 **Keys.** xe-deploy → 🔑 **Signing keys**: make the main key (`~/.config/phpxe-desktop/signing.key`) and **Save the
@@ -171,12 +169,13 @@ and `constraint`). xe-developer's default plugins list takes a pull request, lik
 
 ## 7. Keeping up with phpxe
 
-Each repository gets `.github/workflows/phpxe-update.yml`, which calls phpxe's shared workflow: it updates phpxe in
-`composer.lock`, runs your tests and opens a pull request (phpxe's docs/UPDATES.md has the inputs). When phpxe is
-released, its notify workflow wakes the repositories it knows with a `repository_dispatch`: the ones in its consumer
-file and the ones **of its own account** carrying the topic `built-with-phpxe` (it lists `user/repos`, and a dispatch
-needs write access to the repository it wakes). So your repositories aren't woken by it, whatever their topics. Give
-yours a schedule instead; a run with nothing new ends without doing anything:
+Each repository has `.github/workflows/phpxe-update.yml` (xe-developer wrote it), which calls phpxe's shared workflow:
+it updates phpxe in `composer.lock`, runs your check and opens a pull request (phpxe's docs/UPDATES.md has the
+inputs). When phpxe is released, its notify workflow wakes the repositories it knows with a `repository_dispatch`: the
+ones in its consumer file and the ones **of its own account** carrying the topic `built-with-phpxe` (it lists
+`user/repos`, and a dispatch needs write access to the repository it wakes). So your repositories aren't woken by it,
+whatever their topics, which is why the file xe-developer writes also runs on a schedule; a run with nothing new ends
+without doing anything. The file, in short:
 
 ```yaml
 name: phpxe update
@@ -193,11 +192,12 @@ jobs:
       contents: write
       pull-requests: write
     with:
-      extensions: sodium, mbstring   # what your tests need
-      test: composer test
+      extensions: sodium, mbstring   # the manifest's php.extensions
+      test: composer test            # composer build until composer.json has a test script
       merge: false                   # you look at the pull request before it goes in
 ```
 
 Once per repository: Settings → Actions → General → Workflow permissions → **Allow GitHub Actions to create and
-approve pull requests**. After a round of merged updates, xe-deploy's **Release several…** releases every app with
-something new, one after another.
+approve pull requests**. GitHub pauses scheduled workflows in a repository with no activity for 60 days; a push, or
+a run by hand from the Actions tab, starts them again. After a round of merged updates, xe-deploy's **Release
+several…** releases every app with something new, one after another.

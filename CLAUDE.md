@@ -68,9 +68,9 @@ components/ → build/ by `composer build`), plain JS in public/js/market.js, se
 - POSTs need header `X-Xe-Market: 1` and a local Host. The page has a CSP (self only).
 - **The default market** = market/apps.json, read from this repo's raw main branch (`Market::DEFAULT_SOURCES`), the
   bundled copy when that can't be read. An app there needs `key` (bin/market.php keys/check; `builds` adds fetched/system files once a latest release has them). Format in the README.
-  docs/PUBLISHING.md = how another organisation publishes with no access here (xe-developer → release.yml copied from
-  an xe-* app → xe-deploy keys/release → a list of theirs or a PR here; phpxe updates by schedule, since phpxe's
-  notify only reaches its own account's repositories): keep it true when any of those flows changes.
+  docs/PUBLISHING.md = how another organisation publishes with no access here (xe-developer writes release.yml,
+  bin/release.sh and a scheduled phpxe-update.yml into every app → xe-deploy keys/release → a list of theirs or a PR
+  here; phpxe's notify only reaches its own account's repositories): keep it true when any of those flows changes.
 - Tests (must stay green): `composer test` (with phpxe-desktop on PATH or env PHPXE_DESKTOP it also builds, signs,
   installs and uninstalls a real app; HOME/XDG_* point at a temp folder). Browser: `php -S 127.0.0.1:8170 -t public`
   (no router script) with `XEMARKET_DATA`/`XEMARKET_CACHE`/`HOME` in a scratch folder + Playwright. A real window:

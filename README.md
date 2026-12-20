@@ -86,7 +86,9 @@ everyone (`/opt`) are listed, but only an administrator can change them.
 
 ## Hosting a market
 
-A market is one JSON file served over https:// (a GitHub repository's raw file works):
+A market is one JSON file served over https:// (a GitHub repository's raw file works). Publishing apps from your own
+organisation, start to finish (your own GitHub account, keys, releases with xe-deploy, a list of your own or this one,
+services other apps use, phpxe updates), with no access to acidtumbleweed's repositories: [docs/PUBLISHING.md](docs/PUBLISHING.md).
 
 ```json
 {
@@ -181,6 +183,7 @@ change the listing's keys to `[new, backup]`. See phpxe-desktop's README "A back
 
 Open a pull request that adds an entry to `market/apps.json`. The app must be a phpxe-desktop app, released with
 signed files whose code is packed (`"build": { "protect": "pack" }`), and its listing's key must be the one its releases are signed with (`php bin/market.php check` says).
+It's the one step of [docs/PUBLISHING.md](docs/PUBLISHING.md) that goes through this repository; a market of your own needs none.
 
 ## Develop
 

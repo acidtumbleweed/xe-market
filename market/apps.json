@@ -716,6 +716,73 @@
             }
         },
         {
+            "id": "com.acidtumbleweed.xefab",
+            "name": "xe-fab",
+            "summary": "Design 3D parts and have them printed: board cases, figures, dolls, kits and game pieces.",
+            "description": "Make parts to order from a 3D print service. Build a case for an Arduino, ESP32 or Raspberry Pi board from its real measurements, start from a preset (a fashion doll, a posable doll, a model kit, a game piece) or open an STL, 3MF, OBJ or STEP model. Move, turn and sculpt parts in 3D with gizmos and brushes, check that joints fit for the process you'll order, export STL or 3MF, and keep track of your orders. With xe-agent, describe a part or show it a picture and Claude designs it.",
+            "publisher": "acidtumbleweed",
+            "keys": [
+                "a691a0359ebc16447cc4d515aaae7cdacd975dac9879ca2dcb6aca55b680cb65",
+                "262f6be98880bbfe4cb7989ef591baaf91a5d389d44825935d228fd8b6aaec9b"
+            ],
+            "homepage": "https://github.com/acidtumbleweed/xe-fab",
+            "repository": "https://github.com/acidtumbleweed/xe-fab",
+            "icon": "https://raw.githubusercontent.com/acidtumbleweed/xe-fab/main/icon.png",
+            "license": "MIT",
+            "categories": [
+                "Graphics",
+                "Engineering"
+            ],
+            "downloads": {
+                "x86_64": {
+                    "url": "https://github.com/acidtumbleweed/xe-fab/releases/latest/download/xe-fab-linux-x86_64"
+                },
+                "aarch64": {
+                    "url": "https://github.com/acidtumbleweed/xe-fab/releases/latest/download/xe-fab-linux-aarch64"
+                }
+            },
+            "screenshots": [
+                {
+                    "url": "https://raw.githubusercontent.com/acidtumbleweed/xe-fab/main/docs/screenshots/doll.jpg",
+                    "caption": "The fashion doll: 14 parts on ball joints, each with its own export"
+                },
+                {
+                    "url": "https://raw.githubusercontent.com/acidtumbleweed/xe-fab/main/docs/screenshots/design.jpg",
+                    "caption": "A Raspberry Pi 4 case, with the board inside"
+                },
+                {
+                    "url": "https://raw.githubusercontent.com/acidtumbleweed/xe-fab/main/docs/screenshots/kit.jpg",
+                    "caption": "A model kit, its parts pulled apart"
+                },
+                {
+                    "url": "https://raw.githubusercontent.com/acidtumbleweed/xe-fab/main/docs/screenshots/presets.jpg",
+                    "caption": "Start from a preset"
+                },
+                {
+                    "url": "https://raw.githubusercontent.com/acidtumbleweed/xe-fab/main/docs/screenshots/print-bed.jpg",
+                    "caption": "The case laid out for printing, with its order"
+                }
+            ],
+            "builds": {
+                "fetched": {
+                    "x86_64": {
+                        "url": "https://github.com/acidtumbleweed/xe-fab/releases/latest/download/xe-fab-fetched-linux-x86_64"
+                    },
+                    "aarch64": {
+                        "url": "https://github.com/acidtumbleweed/xe-fab/releases/latest/download/xe-fab-fetched-linux-aarch64"
+                    }
+                },
+                "system": {
+                    "x86_64": {
+                        "url": "https://github.com/acidtumbleweed/xe-fab/releases/latest/download/xe-fab-system-linux-x86_64"
+                    },
+                    "aarch64": {
+                        "url": "https://github.com/acidtumbleweed/xe-fab/releases/latest/download/xe-fab-system-linux-aarch64"
+                    }
+                }
+            }
+        },
+        {
             "id": "com.acidtumbleweed.xecron",
             "name": "xe-cron",
             "summary": "Runs the scheduled jobs of the apps and sites you work on, while your computer is on or when you click Run now.",

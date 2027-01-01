@@ -135,7 +135,8 @@ services other apps use, phpxe updates), with no access to acidtumbleweed's repo
   https `url`, keyed by the computer it runs on: `x86_64` / `aarch64` are Linux (as the first listings were written),
   `x86_64-windows` (and `aarch64-windows`) Windows; xe-market takes the key for the computer it runs on and says "no
   build for this computer" otherwise. Windows files are named `<command>-windows-x86_64.exe` (`-fetched-`/`-system-`
-  the same way). Without `keys` it's listed but can't be installed (an older single `key` is read as a list of one).
+  the same way); `php bin/market.php builds` adds the Windows download to a listing once the app's latest release
+  carries it. Without `keys` it's listed but can't be installed (an older single `key` is read as a list of one).
 - `sig` defaults to `<url>.sig`. `sha256`, `size` and `version` are optional: with a `releases/latest/download/…` URL
   and no `version`, the list never needs changing for a new release (the signature says whether an installed copy is
   current). With `version`, updates are seen without asking anything online.

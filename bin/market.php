@@ -10,7 +10,8 @@
  *                                     (do this once, after a publisher's first signed release; check it with them),
  *                                     and adds --backup to every app whose signing key it fills in or already lists
  *
- *   php bin/market.php builds [file]  adds "builds" (fetched, system) to apps whose latest release carries those files
+ *   php bin/market.php builds [file]  adds the Windows download (x86_64-windows: <command>-windows-x86_64.exe, signed)
+ *                                     to apps whose latest release carries it, and "builds" (fetched, system) to apps whose latest release carries those files
  *                                     (<command>-fetched-linux-<arch>, <command>-system-linux-<arch>, signed, for every
  *                                     arch the app lists), so xe-market offers them; never lists a file that isn't there
  *
@@ -57,6 +58,19 @@ if ($cmd === 'builds')
         $a = is_array($raw) ? Market::Clean($raw) : null;
         if ($a === null || ($a['defaultBuild'] ?? 'bundled') !== 'bundled')
             continue;
+        // The Windows file of an app released for Linux x86_64: <command>-linux-x86_64 → <command>-windows-x86_64.exe.
+        if (!isset($a['downloads']['x86_64-windows']) && isset($a['downloads']['x86_64'])
+            && preg_match('~^(https://github\.com/[^/]+/[^/]+/releases/latest/download/)(.+)-linux-x86_64$~', $a['downloads']['x86_64']['url'], $m))
+        {
+            $url = "{$m[1]}{$m[2]}-windows-x86_64.exe";
+            if (Http::Get("$url.sig", Signature::MAX_BYTES) !== null)
+            {
+                $a['downloads']['x86_64-windows'] = ['url' => $url];
+                $data['apps'][$n]['downloads']['x86_64-windows'] = ['url' => $url];
+                $changed = true;
+                echo "  → {$a['name']}: Windows (x86_64-windows)\n";
+            }
+        }
         foreach (['fetched', 'system'] as $kind)
         {
             if (isset($raw['builds'][$kind]))

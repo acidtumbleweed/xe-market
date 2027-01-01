@@ -66,7 +66,9 @@ an app from before gets them with **Add release files** on its page (nothing alr
 same files every xe-* app has ([xe-vault](https://github.com/acidtumbleweed/xe-vault) is a small one to compare with).
 
 - `bin/release.sh`: builds `<command>-linux-<arch>` (its own PHP inside), `<command>-fetched-linux-<arch>` and
-  `<command>-system-linux-<arch>`, each with `.sha256` and, when signed, `.sig`. Works on your own computer too.
+  `<command>-system-linux-<arch>`, each with `.sha256` and, when signed, `.sig`, and on x86_64 the Windows files
+  `<command>-windows-x86_64.exe` and `<command>-fetched-windows-x86_64.exe` (phpxe-desktop 0.5.35 and later build them
+  for Windows from Linux). Works on your own computer too.
 - `.github/workflows/release.yml`: on a pushed tag `v<version>`, builds on an x86_64 and an aarch64 runner (it
   downloads phpxe-desktop's release, checks it and runs `bin/release.sh`) and attaches everything to a GitHub release.
   It needs the repository's own token and the secret below, nothing else. xe-developer also keeps `bin/release.sh`

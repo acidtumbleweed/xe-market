@@ -84,6 +84,22 @@ Nothing of an app runs until all of these pass:
 Signatures are made by `phpxe-desktop sign` / `build --sign` (see phpxe-desktop's README "Signing"). Apps installed for
 everyone (`/opt`) are listed, but only an administrator can change them.
 
+## On Windows
+
+xe-market comes with phpxe-desktop's installer (`install.ps1`) and is in the Start Menu; it keeps running in the
+notification area (right-click its icon → Quit). It offers the apps whose listing has a Windows file
+(`x86_64-windows`) and says "no build for this computer" for the rest. Installs go to
+`%LOCALAPPDATA%\phpxe-desktop\apps\<id>`, with a Start Menu entry and a `<command>.cmd` on your PATH; downloads are
+written without Windows' "mark of the web", so Smart App Control doesn't refuse them.
+
+**When nothing updates or downloads**: a firewall that decides per program (Bitdefender's, for one) can refuse
+xe-market's PHP any connection. The signs: the Sources panel says "Showing the copy that came with xe-market: the list
+couldn't be read online", followed by the system's reason ("An attempt was made to access a socket in a way forbidden
+by its access permissions"), and Check for updates names the apps it couldn't check with the same reason in red. Allow
+the `php.exe` under `%LOCALAPPDATA%\phpxe-desktop\runtimes` in the firewall; the steps, and the other ways security
+software gets in the way, are in [phpxe-desktop's Windows guide](https://github.com/acidtumbleweed/phpxe-desktop/blob/main/docs/WINDOWS.md#security-software). A failed read is never
+silent: the window always says why.
+
 ## Hosting a market
 
 A market is one JSON file served over https:// (a GitHub repository's raw file works). Publishing apps from your own

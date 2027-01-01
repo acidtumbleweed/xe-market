@@ -81,3 +81,6 @@ components/ → build/ by `composer build`), plain JS in public/js/market.js, se
   installs and uninstalls a real app; HOME/XDG_* point at a temp folder). Browser: `php -S 127.0.0.1:8170 -t public`
   (no router script) with `XEMARKET_DATA`/`XEMARKET_CACHE`/`HOME` in a scratch folder + Playwright. A real window:
   `phpxe-desktop build . --mode system -o /tmp/x`, then xvfb-run with `.install-declined` in its data folder.
+- **The phpxe-desktop PHP library comes from composer.lock**, not from the untracked vendor/ folder: a change that needs newer
+  `php/src` code (`Places`, `Desktop::Start`…) needs `composer update acidtumbleweed/phpxe-desktop` and the lock committed
+  before the release, else the built app throws "Class … not found" while the checkout works.

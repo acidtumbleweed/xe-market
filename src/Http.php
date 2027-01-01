@@ -10,6 +10,12 @@ final class Http
 {
     public static ?\Closure $transport = null;
     public const USER_AGENT = 'xe-market';
+    /**
+     * Why the last Get() or Download() brought nothing, in the system's words ('' after an answer): "An attempt was
+     * made to access a socket in a way forbidden by its access permissions" (a firewall stopping php.exe), "certificate
+     * verify failed", "getaddrinfo failed" (no network), "it answered 404". Shown wherever a read's failure is.
+     */
+    public static string $lastError = '';
 
     public static function Https(string $url): bool
     {
@@ -20,15 +26,72 @@ final class Http
     public static function Get(string $url, int $max = 2_000_000, int $timeout = 20): ?string
     {
         if (self::$transport)
-            return (self::$transport)($url);
+        {
+            $body = (self::$transport)($url);
+            self::$lastError = $body === null ? 'no answer' : '';
+            return $body;
+        }
         if (!self::Https($url))
+        {
+            self::$lastError = 'not an https:// address';
             return null;
-        $f = @fopen($url, 'rb', false, self::Context($timeout));
-        if ($f === false || !self::Ok($f))
+        }
+        $f = self::Open($url, $timeout);
+        if ($f === null)
             return null;
         $body = stream_get_contents($f, $max + 1);
         fclose($f);
-        return $body === false || strlen($body) > $max ? null : $body;
+        if ($body === false || strlen($body) > $max)
+        {
+            self::$lastError = $body === false ? 'the answer was cut short' : 'the answer is too big';
+            return null;
+        }
+        return $body;
+    }
+
+    /** The stream of a 200 answer, else null with $lastError = why (the system's words, or "it answered <status>"). */
+    private static function Open(string $url, int $timeout)
+    {
+        $notes = [];
+        set_error_handler(function (int $no, string $msg) use (&$notes): bool { $notes[] = $msg; return true; });
+        try
+        {
+            $f = fopen($url, 'rb', false, self::Context($timeout));
+        }
+        finally
+        {
+            restore_error_handler();
+        }
+        if ($f === false)
+        {
+            self::$lastError = self::Reason($notes);
+            return null;
+        }
+        $status = self::Status($f);
+        if ($status !== 200)
+        {
+            fclose($f);
+            self::$lastError = "it answered $status";
+            return null;
+        }
+        self::$lastError = '';
+        return $f;
+    }
+
+    /** PHP's warnings for one failed open as one line: without the "fopen(url): Failed to open stream:" preamble. */
+    public static function Reason(array $notes): string
+    {
+        $out = [];
+        foreach ($notes as $m)
+        {
+            $m = preg_replace('~^fopen\(.*?\): ~s', '', $m);
+            $m = preg_replace('~^Failed to open stream: ~', '', $m);
+            $m = trim(preg_replace('~\s+~', ' ', $m));
+            if ($m !== '' && $m !== 'operation failed' && !in_array($m, $out, true))
+                $out[] = $m;
+        }
+        $why = implode('; ', $out);
+        return $why === '' ? 'it couldn\'t be reached' : (mb_strlen($why) > 300 ? mb_substr($why, 0, 299) . '…' : $why);
     }
 
     /**
@@ -51,9 +114,9 @@ final class Http
         }
         if (!self::Https($url))
             throw new \RuntimeException('Downloads only come from https:// addresses.');
-        $in = @fopen($url, 'rb', false, self::Context(60));
-        if ($in === false || !self::Ok($in))
-            throw new \RuntimeException('The download couldn\'t be reached (' . self::Host($url) . ').');
+        $in = self::Open($url, 60);
+        if ($in === null)
+            throw new \RuntimeException('The download couldn\'t be reached (' . self::Host($url) . '): ' . self::$lastError . '.');
         $total = self::Length($in);
         $out = fopen($part, 'wb');
         $done = 0;
@@ -96,16 +159,14 @@ final class Http
         ]]);
     }
 
-    /** Did the last response (after redirects) say 200? */
-    private static function Ok($stream): bool
+    /** The last response's status (after redirects). */
+    private static function Status($stream): int
     {
         $status = 0;
         foreach (stream_get_meta_data($stream)['wrapper_data'] ?? [] as $h)
             if (is_string($h) && preg_match('~^HTTP/\S+ (\d{3})~', $h, $m))
                 $status = (int)$m[1];
-        if ($status !== 200)
-            fclose($stream);
-        return $status === 200;
+        return $status;
     }
 
     private static function Length($stream): int

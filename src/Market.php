@@ -90,7 +90,7 @@ final class Market
         return dirname(__DIR__) . '/market/apps.json';
     }
 
-    /** One source: ['url', 'name', 'description', 'homepage', 'apps', 'error', 'copy', 'at']. */
+    /** One source: ['url', 'name', 'description', 'homepage', 'apps', 'error', 'copy' (+ 'why' it is shown), 'at']. */
     public function Read(string $url, bool $fresh = false): array
     {
         $cache = $this->cacheDir . '/source-' . sha1($url) . '.json';
@@ -102,11 +102,12 @@ final class Market
         $out = $body === null ? null : self::Parse($body, $url);
         if ($out === null || $out['error'] !== '')
         {
-            $error = $out['error'] ?? 'It couldn\'t be reached.';
+            $error = $out['error'] ?? 'It couldn\'t be reached: ' . Http::$lastError . '.';
             if (in_array($url, self::DEFAULT_SOURCES, true) && is_file(self::Bundled()))
             {
                 $out = self::Parse((string)file_get_contents(self::Bundled()), $url);
                 $out['copy'] = true; // the list that comes with xe-market: there even offline
+                $out['why'] = $error;
             }
             elseif (is_array($cached) && $cached['apps'])
             {

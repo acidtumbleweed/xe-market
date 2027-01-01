@@ -1090,6 +1090,29 @@ elseif (Places::IsWindows())
 else
     echo "- (no phpxe-desktop with signing on PATH: the real-app test is skipped)\n";
 
+test('HTTP: a read that brings nothing says why, in the system\'s words', function () {
+    Http::$transport = null;
+    same(null, Http::Get('https://127.0.0.1:1/nothing'));
+    ok(Http::$lastError !== '' && Http::$lastError !== 'it couldn\'t be reached', 'the socket error is kept: ' . Http::$lastError);
+    same(null, Http::Get('http://127.0.0.1:1/plain'));
+    same('not an https:// address', Http::$lastError);
+    same('An attempt was made to access a socket in a way forbidden by its access permissions', Http::Reason([
+        'fopen(https://github.com/x/y.sig): Failed to open stream: An attempt was made to access a socket in a way forbidden by its access permissions']));
+    same('SSL operation failed with code 1. OpenSSL Error messages: error:0A000086:SSL routines::certificate verify failed; Failed to enable crypto', Http::Reason([
+        "fopen(): SSL operation failed with code 1. OpenSSL Error messages:\nerror:0A000086:SSL routines::certificate verify failed",
+        'fopen(): Failed to enable crypto', 'fopen(https://a.example/b): Failed to open stream: operation failed']));
+    same('it couldn\'t be reached', Http::Reason([]));
+    $e = null;
+    try
+    {
+        Http::Download('https://127.0.0.1:1/nothing', $GLOBALS['tmp'] . '/nothing');
+    }
+    catch (\RuntimeException $e)
+    {
+    }
+    ok($e !== null && str_contains($e->getMessage(), '127.0.0.1') && str_contains($e->getMessage(), Http::$lastError), 'a download says the same: ' . ($e ? $e->getMessage() : 'no error'));
+});
+
 rm_rf($tmp);
 echo "\n$passed passed" . ($failed ? ", $failed failed" : '') . "\n";
 exit($failed ? 1 : 0);

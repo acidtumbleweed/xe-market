@@ -71,7 +71,11 @@ components/ → build/ by `composer build`), plain JS in public/js/market.js, se
   Page: `[data-update-mode]`, `[data-update-banner]`, `pollStatus()` (every minute + focus) redraws when `at` changes.
 - **Space** = `Storage::Of` (an installed app's file + <cache>/<id>/versions (the copy it runs from; its shared PHP in <cache>/phpxe-desktop/runtimes is `php`, outside `total`, counted once via `Storage::Shared`) + the rest of its cache +
   <data>/<id>; read only, `MAX_FILES`), GET /api/storage[?id=]; cards show the download size before install (a listing's `size`, else `Apps::Sizes` from its GitHub release via `Market::Versions`, GET /api/sizes, fetched after the page is up).
-- **HTTP** = `Http` (https only, redirects followed; tests set `Http::$transport`). Installs are one long POST
+- **HTTP** = `Http` (https only, redirects followed; tests set `Http::$transport`; `Http::$lastError` = why the last
+  read brought nothing, in the system's words (`Reason()` joins PHP's warnings for one failed open: a firewall's "An
+  attempt was made to access a socket in a way forbidden by its access permissions", a TLS failure, "it answered 404"),
+  shown by `Market::Read`'s copy line (`why`), `Download`'s error and `CheckUpdates`' `unchecked`: a failed read is never
+  silent). Installs are one long POST
   (`ignore_user_abort`, no time limit) while the page polls GET /api/progress (<cache>/progress/<sha1 id>.json).
 - POSTs need header `X-Xe-Market: 1` and a local Host. The page has a CSP (self only).
 - **The default market** = market/apps.json, read from this repo's raw main branch (`Market::DEFAULT_SOURCES`), the

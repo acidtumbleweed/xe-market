@@ -200,7 +200,7 @@ function renderSources() {
       h('b', {}, s.name), ' ', h('span', { class: 'muted' }, `${s.count} app${s.count === 1 ? '' : 's'}`),
       h('div', { class: 'muted small url' }, s.url),
       s.description ? h('div', { class: 'small' }, s.description) : null,
-      s.copy ? h('div', { class: 'small muted' }, 'Showing the copy that came with xe-market (the list couldn\'t be read online).') : null,
+      s.copy ? h('div', { class: 'small bad-text' }, `Showing the copy that came with xe-market: the list couldn't be read online. ${s.why || ''}`) : null,
       s.error && !s.copy ? h('div', { class: 'small bad-text' }, s.error) : null),
     h('div', { class: 'source-actions' },
       h('button', { type: 'button', title: 'Move up', disabled: i === 0, onclick: () => sourceAction('move', { url: s.url, by: -1 }) }, '↑'),

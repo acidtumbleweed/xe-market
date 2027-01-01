@@ -522,7 +522,7 @@ final class Apps
             $sigText = Http::Get($d['sig'], Signature::MAX_BYTES);
             if ($sigText === null)
             {
-                $this->unchecked[$id] = "its signature ({$d['sig']}) couldn't be read";
+                $this->unchecked[$id] = 'its signature couldn\'t be read from ' . Http::Host($d['sig']) . ': ' . Http::$lastError;
                 continue;
             }
             try

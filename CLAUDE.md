@@ -63,7 +63,9 @@ components/ → build/ by `composer build`), plain JS in public/js/market.js, se
   updates, error, `told` (id@version already notified)): `Check()` = `ReadAll(true)` + `Apps::CheckUpdates` (POST
   /api/updates, the page's Check for updates and ↻ Refresh); `Tick($start)` from the launcher (manifest
   `background.onStart` /api/tick?start=1, `background.timer` /api/tick every 30 min: needs phpxe-desktop ≥ 0.5.24 to
-  build) looks when due (`EVERY`), `Tell()` notifies once per version + tray tooltip/attention; `SetMode` sets
+  build) looks when due (`EVERY`), `Tell()` notifies once per version + tray tooltip/attention; `unchecked` (id => name/why: an installed app whose
+  latest signature couldn't be read or isn't by its listing's keys; the page's Check for updates says so in red and
+  the Installed tab's line shows it: an app the check couldn't judge is never called up to date); `SetMode` sets
   phpxe-desktop's `app.keepRunning` + `app.autostart` (always = on); everything reaches phpxe-desktop through
   `Desktop::Call` (the bundled library may be older); tests set `Updates::$desktop`. Install/uninstall `Forget($id)`.
   Page: `[data-update-mode]`, `[data-update-banner]`, `pollStatus()` (every minute + focus) redraws when `at` changes.

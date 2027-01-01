@@ -421,6 +421,21 @@ test('Updates: looks by itself (off/open/always), says so once per version, forg
     same([], $u->Status()['updates']);
     ok(in_array(['tray', ['tooltip' => 'xe-market', 'attention' => false]], $calls, true), 'the tray is calm');
 
+    // A listing that names no version: the latest file's signature decides. One that can't be read isn't "up to date":
+    // the check says which app it couldn't judge, and why.
+    $files['https://m.example/apps.json'] = json_encode(['format' => 'xe-market', 'name' => 'M', 'apps' => [array_diff_key($app, ['version' => 1])]]);
+    unset($files['https://m.example/upd.sig']);
+    $st = $u->Check();
+    same([], $st['updates']);
+    same(['com.example.upd'], array_keys($st['unchecked']));
+    same('Upd', $st['unchecked']['com.example.upd']['name']);
+    ok(str_contains($st['unchecked']['com.example.upd']['why'], 'couldn\'t be read'), 'says why: ' . $st['unchecked']['com.example.upd']['why']);
+    same(['com.example.upd'], array_keys($u->Status()['unchecked']), 'kept for the page');
+    $files['https://m.example/upd.sig'] = sign_text("$tmp/u2", $kp);
+    $st = $u->Check();
+    same([], $st['unchecked'], 'readable again');
+    same([], $st['updates'], 'the installed file is the latest');
+
     // Off: ticks never look.
     $u->SetMode('off');
     same('off', $settings->Get('updates'));

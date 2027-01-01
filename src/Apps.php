@@ -495,9 +495,13 @@ final class Apps
      * For installed, listed apps without a version in their listing: asks each one's signature (small) whether the
      * file it signs is the one installed. id => true (a new one is out) | false.
      */
+    /** id => why, for the installed apps the last CheckUpdates() couldn't judge (a signature it couldn't read or trust). */
+    public array $unchecked = [];
+
     public function CheckUpdates(): array
     {
         $out = [];
+        $this->unchecked = [];
         $here = $this->installed->All();
         $listed = $this->AdoptKinds($this->market->Apps(), $here);
         $arch = Market::Arch();
@@ -516,17 +520,27 @@ final class Apps
             if (($kind = Payload::Build($i['file'])) !== null && $kind !== $a['build'] && isset($a['builds'][$kind]))
                 continue;
             $sigText = Http::Get($d['sig'], Signature::MAX_BYTES);
+            if ($sigText === null)
+            {
+                $this->unchecked[$id] = "its signature ({$d['sig']}) couldn't be read";
+                continue;
+            }
             try
             {
-                $sig = $sigText === null ? null : Signature::Parse($sigText);
+                $sig = Signature::Parse($sigText);
             }
-            catch (\RuntimeException)
+            catch (\RuntimeException $e)
             {
-                $sig = null;
+                $this->unchecked[$id] = 'its signature couldn\'t be read: ' . $e->getMessage();
+                continue;
             }
             $trusted = $this->Pinned($id) ?: $a['keys'];
-            if ($sig !== null && array_intersect(Signature::Vouched($sig), $trusted))
-                $out[$id] = !hash_equals($sig['sha256'], $this->FileHash($i['file']));
+            if (!array_intersect(Signature::Vouched($sig), $trusted))
+            {
+                $this->unchecked[$id] = 'its latest file is signed by a key its listing doesn\'t name';
+                continue;
+            }
+            $out[$id] = !hash_equals($sig['sha256'], $this->FileHash($i['file']));
         }
         return $out;
     }

@@ -590,7 +590,11 @@ async function checkUpdates(quiet = false) {
     state.data = await api('/api/apps');
     render();
     const n = state.data.apps.filter(hasUpdate).length;
-    if (!quiet) toast(n ? `${n} update${n > 1 ? 's' : ''} out.` : 'Everything is up to date.');
+    const un = Object.values(r.status?.unchecked || {});
+    if (quiet) return;
+    // An app whose signature couldn't be read isn't "up to date": say which, and why.
+    if (un.length) toast(`${n ? `${n} update${n > 1 ? 's' : ''} out. ` : ''}Couldn't check ${un.map((u) => u.name).join(', ')}: ${un[0].why}`, true);
+    else toast(n ? `${n} update${n > 1 ? 's' : ''} out.` : 'Everything is up to date.');
   } catch (e) { if (!quiet) toast(e.message, true); }
   finally {
     b.disabled = false;
@@ -640,8 +644,12 @@ function renderUpdateMode() {
     pick.disabled = false;
     renderUpdateMode();
   };
+  const un = Object.values(s.unchecked || {});
+  const looked = s.error ? `Last look failed (${ago(s.at)}): ${s.error}`
+    : un.length ? `Last looked ${ago(s.at)}; couldn't check ${un.map((u) => u.name).join(', ')}: ${un[0].why}`
+    : `Last looked ${ago(s.at)}`;
   box.replaceChildren(h('span', { class: 'muted small' }, 'Look for updates'), pick,
-    h('span', { class: 'muted small', title: s.error || MODES[s.mode][1] }, s.error ? `Last look failed (${ago(s.at)})` : `Last looked ${ago(s.at)}`));
+    h('span', { class: `${s.error || un.length ? 'bad-text' : 'muted'} small`, title: MODES[s.mode][1] }, looked));
 }
 
 // A line under the header while updates are out: what, Update all, and a way to the Installed tab.

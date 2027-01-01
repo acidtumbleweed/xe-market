@@ -53,7 +53,8 @@ final class Updates
 
     /**
      * Reads the sources afresh and asks about every installed app; keeps and returns what's out:
-     * ['at' => time, 'updates' => [id => ['name', 'version' ('' = not named), 'from']], 'error' => ''].
+     * ['at' => time, 'updates' => [id => ['name', 'version' ('' = not named), 'from']], 'unchecked' => [id => ['name',
+     * 'why']] (installed apps it couldn't judge: never called up to date), 'error' => ''].
      */
     public function Check(): array
     {
@@ -68,7 +69,10 @@ final class Updates
             foreach (array_keys(array_filter($found)) as $id)
                 $updates[$id] = ['name' => $listed[$id]['name'] ?? $installed[$id]['name'] ?? $id, 'version' => (string)($listed[$id]['version'] ?? ''),
                     'from' => (string)($installed[$id]['version'] ?? '')];
-            $status = ['at' => time(), 'updates' => $updates, 'error' => '', 'told' => $before['told']];
+            $unchecked = [];
+            foreach ($this->apps->unchecked as $id => $why)
+                $unchecked[$id] = ['name' => $listed[$id]['name'] ?? $installed[$id]['name'] ?? $id, 'why' => $why];
+            $status = ['at' => time(), 'updates' => $updates, 'unchecked' => $unchecked, 'error' => '', 'told' => $before['told']];
         }
         catch (\Throwable $e)
         {
@@ -83,14 +87,15 @@ final class Updates
     {
         $s = json_decode((string)@file_get_contents($this->File()), true);
         $s = is_array($s) ? $s : [];
-        return ['at' => (int)($s['at'] ?? 0), 'updates' => is_array($s['updates'] ?? null) ? $s['updates'] : [], 'error' => (string)($s['error'] ?? ''),
+        return ['at' => (int)($s['at'] ?? 0), 'updates' => is_array($s['updates'] ?? null) ? $s['updates'] : [],
+            'unchecked' => is_array($s['unchecked'] ?? null) ? $s['unchecked'] : [], 'error' => (string)($s['error'] ?? ''),
             'told' => is_array($s['told'] ?? null) ? $s['told'] : []];
     }
 
     public function Public(?array $s = null): array
     {
         $s ??= $this->Status();
-        return ['at' => $s['at'], 'updates' => $s['updates'], 'error' => $s['error'], 'mode' => $this->Mode(), 'every' => self::EVERY];
+        return ['at' => $s['at'], 'updates' => $s['updates'], 'unchecked' => $s['unchecked'], 'error' => $s['error'], 'mode' => $this->Mode(), 'every' => self::EVERY];
     }
 
     /**

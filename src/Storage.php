@@ -70,12 +70,12 @@ final class Storage
 
     private static function CacheRoot(): string
     {
-        return self::$cacheRoot ?? (getenv('XDG_CACHE_HOME') ?: rtrim((string)getenv('HOME'), '/') . '/.cache');
+        return self::$cacheRoot ?? \Phpxe\Desktop\Places::CacheRoot();
     }
 
     private static function DataRoot(): string
     {
-        return self::$dataRoot ?? (getenv('XDG_DATA_HOME') ?: rtrim((string)getenv('HOME'), '/') . '/.local/share');
+        return self::$dataRoot ?? \Phpxe\Desktop\Places::DataRoot();
     }
 
     /** A folder's size in bytes (links aren't followed; 0 when it isn't there). */

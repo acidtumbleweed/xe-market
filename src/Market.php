@@ -14,7 +14,11 @@ final class Market
     public const MAX_SOURCES = 12;
     public const FRESH = 3600;
     public const MAX_BYTES = 2_000_000;
-    public const ARCHES = ['x86_64', 'aarch64'];
+    /**
+     * The keys a listing's `downloads` may have: a bare architecture = Linux (as the first listings were written), an
+     * architecture with its system for the others. Arch() is this computer's.
+     */
+    public const ARCHES = ['x86_64', 'aarch64', 'x86_64-windows', 'aarch64-windows'];
     public const MAX_KEYS = 4;
     public const MAX_VERSIONS = 30;
     public const MAX_SCREENSHOTS = 8;
@@ -28,10 +32,11 @@ final class Market
     {
     }
 
+    /** This computer's `downloads` key: x86_64 or aarch64 on Linux, x86_64-windows or aarch64-windows on Windows. */
     public static function Arch(): string
     {
-        $m = strtolower(php_uname('m'));
-        return match ($m) { 'arm64', 'aarch64' => 'aarch64', 'amd64', 'x86_64' => 'x86_64', default => $m };
+        $arch = \Phpxe\Desktop\Places::Arch();
+        return \Phpxe\Desktop\Places::IsWindows() ? "$arch-windows" : $arch;
     }
 
     public function Sources(): array

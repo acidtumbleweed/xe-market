@@ -189,7 +189,8 @@ final class Apps
 
         $dir = $this->cacheDir . '/downloads';
         @mkdir($dir, 0700, true);
-        $file = $dir . '/' . preg_replace('~[^A-Za-z0-9._\-]~', '_', $id);
+        // Windows runs a program by its .exe name.
+        $file = $dir . '/' . preg_replace('~[^A-Za-z0-9._\-]~', '_', $id) . (\Phpxe\Desktop\Places::IsWindows() ? '.exe' : '');
         try
         {
             $this->Progress($id, 'signature');
@@ -565,7 +566,7 @@ final class Apps
     {
         $i = $this->installed->Find($id);
         if ($i !== null && $i['icon'] !== '')
-            return ['file' => $i['icon'], 'type' => 'image/png'];
+            return ['file' => $i['icon'], 'type' => str_ends_with($i['icon'], '.ico') ? 'image/x-icon' : 'image/png'];
         $a = $this->market->Apps()[$id] ?? null;
         return $a === null || $a['icon'] === '' ? null : $this->Image($a['icon'], 'icons', 1_000_000);
     }

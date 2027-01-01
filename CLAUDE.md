@@ -45,7 +45,13 @@ components/ → build/ by `composer build`), plain JS in public/js/market.js, se
 - **Apps that come with phpxe-desktop** = `Apps::SYSTEM` (xe-market, xe-control, xe-widget; install.sh installs them): updated like
   any app, `Uninstall` refuses them, View marks them `builtin` (no Uninstall button, tag "Comes with phpxe-desktop").
 - **Installed apps** = phpxe-desktop's own records (`Installed`: $XDG_DATA_HOME/phpxe-desktop/apps/*/installed.json,
-  /opt/phpxe-desktop/*): keep it in step with phpxe-desktop's install.rs. Uninstall = `<file> --uninstall [--purge]` (console apps: `--phpxe-*`);
+  /opt/phpxe-desktop/*; on Windows `%LOCALAPPDATA%\phpxe-desktop\apps`, Program Files: every folder through
+  `Phpxe\Desktop\Places`, the record's `name` and its `.ico` stand in for the .desktop entry and the hicolor icon):
+  keep it in step with phpxe-desktop's install.rs. **Both systems**: `Market::Arch()` = this computer's `downloads`
+  key (`x86_64`/`aarch64` = Linux, `x86_64-windows`; `Market::ARCHES`), `Command::Path/Store/Kept` through `Places`
+  (`Which`, `BinDir`, `VersionStore`, `Exe`, `Runs`), downloads are saved as `<id>.exe` on Windows, `Proc::Start`
+  goes through `Desktop::Start` inside the app (the launcher starts it: a program PHP starts itself dies with the app
+  on Windows) and `Proc::Null()` is `/dev/null` or `NUL`; bin/market.php's `builds` knows `-windows-<arch>.exe` names. Uninstall = `<file> --uninstall [--purge]` (console apps: `--phpxe-*`);
   a record whose file is gone is removed by its `files` list. System installs are never changed (sudo).
 - **Programs** = `Proc` (argv, never a shell; `Env()` drops PHPXE_* and our bundled PHP's settings, so the app being
   installed finds its own). Opening = `setsid -f`.

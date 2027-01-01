@@ -65,9 +65,10 @@ if ($cmd === 'builds')
             foreach ($a['downloads'] as $arch => $d)
             {
                 // …/releases/latest/download/<command>-linux-<arch> → <command>-<kind>-linux-<arch>
-                if (!preg_match('~^(https://github\.com/[^/]+/[^/]+/releases/latest/download/)(.+)-linux-([a-z0-9_]+)$~', $d['url'], $m))
+                // (Windows: <command>-windows-<arch>.exe → <command>-<kind>-windows-<arch>.exe)
+                if (!preg_match('~^(https://github\.com/[^/]+/[^/]+/releases/latest/download/)(.+)-(linux|windows)-([a-z0-9_]+?)(\.exe)?$~', $d['url'], $m))
                     continue 2;
-                $url = "{$m[1]}{$m[2]}-$kind-linux-{$m[3]}";
+                $url = "{$m[1]}{$m[2]}-$kind-{$m[3]}-{$m[4]}" . ($m[5] ?? '');
                 $text = Http::Get("$url.sig", Signature::MAX_BYTES);
                 if ($text === null)
                     continue 2;

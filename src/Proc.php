@@ -5,6 +5,12 @@ namespace XeMarket;
 /** Runs app files: always an argv list, never a shell, with the user's own environment (not the launcher's). */
 final class Proc
 {
+    /** The empty file a process's input or output can go to (/dev/null; NUL on Windows). */
+    private static function Null(): string
+    {
+        return \Phpxe\Desktop\Places::Null();
+    }
+
     /** Tests replace this: fn(array $argv): array ['code', 'out']. */
     public static ?\Closure $runner = null;
 
@@ -37,7 +43,7 @@ final class Proc
     {
         if (self::$runner)
             return (self::$runner)($argv);
-        $p = proc_open($argv, [0 => ['file', '/dev/null', 'r'], 1 => ['pipe', 'w'], 2 => ['redirect', 1]], $pipes, null, self::Env());
+        $p = proc_open($argv, [0 => ['file', self::Null(), 'r'], 1 => ['pipe', 'w'], 2 => ['redirect', 1]], $pipes, null, self::Env());
         if (!is_resource($p))
             return ['code' => 127, 'out' => 'It couldn\'t be started.'];
         stream_set_blocking($pipes[1], false);
@@ -79,9 +85,22 @@ final class Proc
     {
         if (self::$runner)
             return (self::$runner)(['start', $file])['code'] === 0;
-        $null = ['file', '/dev/null', 'r+'];
+        // Inside the app the launcher starts it (Desktop::Start): the program gets the computer's own environment and,
+        // on Windows, isn't taken down with xe-market (a program PHP starts itself there is).
+        if (\Phpxe\Desktop\Desktop::IsDesktop())
+        {
+            try
+            {
+                return \Phpxe\Desktop\Desktop::Start($file) > 0;
+            }
+            catch (\Phpxe\Desktop\DesktopException)
+            {
+                return false;
+            }
+        }
+        $null = ['file', self::Null(), 'r+'];
         $argv = is_executable('/usr/bin/setsid') || is_executable('/bin/setsid') ? ['setsid', '-f', $file] : [$file];
-        $p = @proc_open($argv, [0 => $null, 1 => ['file', '/dev/null', 'w'], 2 => ['file', '/dev/null', 'w']], $pipes, null, self::Env());
+        $p = @proc_open($argv, [0 => $null, 1 => ['file', self::Null(), 'w'], 2 => ['file', self::Null(), 'w']], $pipes, null, self::Env());
         if (!is_resource($p))
             return false;
         if ($argv[0] === 'setsid')

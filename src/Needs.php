@@ -128,7 +128,7 @@ final class Needs
             'for' => self::Names($wanted), 'have' => $have, 'to' => null, 'action' => null, 'requires' => []];
         if ($have === null)
         {
-            $problems[] = 'It needs the phpxe-desktop command (' . $step['need'] . '), which isn\'t installed here: install it with its install.sh, then try again.';
+            $problems[] = 'It needs the phpxe-desktop command (' . $step['need'] . '), which isn\'t installed here: install it with its installer (install.sh; install.ps1 on Windows), then try again.';
             return $step;
         }
         if (Range::AllowsAll($have, $all))

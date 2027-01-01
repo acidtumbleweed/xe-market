@@ -2,6 +2,8 @@
 
 namespace XeMarket;
 
+use Phpxe\Desktop\Places;
+
 /**
  * The installed `phpxe-desktop` command (what apps' `requires["phpxe-desktop"]` is about): where it is, its version,
  * and updating it with its own `update` (which downloads a release and checks it). Never a shell.
@@ -27,16 +29,15 @@ final class Command
     {
         if (self::$store !== null)
             return self::$store;
-        $data = getenv('XDG_DATA_HOME') ?: rtrim((string)getenv('HOME'), '/') . '/.local/share';
-        return rtrim($data, '/') . '/phpxe-desktop/versions';
+        return Places::VersionStore();
     }
 
     /** The kept versions: version => file, newest first. */
     public function Kept(): array
     {
         $out = [];
-        foreach (glob($this->Store() . '/*/' . Market::COMMAND) ?: [] as $f)
-            if (Market::ValidVersion($v = basename(dirname($f))) && is_executable($f))
+        foreach (glob($this->Store() . '/*/' . Places::Exe(Market::COMMAND)) ?: [] as $f)
+            if (Market::ValidVersion($v = basename(dirname($f))) && Places::Runs($f))
                 $out[$v] = $f;
         uksort($out, fn($a, $b) => Range::Compare($b, $a));
         return $out;
@@ -76,7 +77,7 @@ final class Command
     /** Keeps $version beside the shared command (`update --version v<x> --keep`, checked like an update). */
     public function Keep(string $version): string
     {
-        $exe = $this->Path() ?? throw new \RuntimeException('phpxe-desktop isn\'t installed: install it first (its install.sh).');
+        $exe = $this->Path() ?? throw new \RuntimeException('phpxe-desktop isn\'t installed: install it first (its installer).');
         if (!Market::ValidVersion($version))
             throw new \RuntimeException("\"$version\" isn't a version.");
         $r = Proc::Run([$exe, 'update', '--version', "v$version", '--keep'], 600);
@@ -85,15 +86,18 @@ final class Command
         return $version;
     }
 
-    /** The command the shell would find, else the usual install places, or null. */
+    /**
+     * The command the shell would find, else the usual install places (~/.local/bin, /usr/local/bin; on Windows
+     * %LOCALAPPDATA%\phpxe-desktop\bin, Program Files), or null.
+     */
     public function Path(): ?string
     {
         if (self::$path !== null)
             return self::$path === '' ? null : self::$path;
-        $home = rtrim((string)getenv('HOME'), '/');
-        $dirs = [...explode(':', (string)getenv('PATH')), "$home/.local/bin", '/usr/local/bin'];
-        foreach ($dirs as $d)
-            if ($d !== '' && is_file($f = rtrim($d, '/') . '/' . Market::COMMAND) && is_executable($f))
+        if (($f = Places::Which(Market::COMMAND)) !== null)
+            return $f;
+        foreach ([Places::BinDir(), Places::BinDir(true)] as $d)
+            if (Places::Runs($f = $d . Places::Sep() . Places::Exe(Market::COMMAND)))
                 return $f;
         return null;
     }
@@ -118,7 +122,7 @@ final class Command
      */
     public function Update(?string $version = null): string
     {
-        $exe = $this->Path() ?? throw new \RuntimeException('phpxe-desktop isn\'t installed, so it can\'t be updated from here: install it first (its install.sh).');
+        $exe = $this->Path() ?? throw new \RuntimeException('phpxe-desktop isn\'t installed, so it can\'t be updated from here: install it first (its installer).');
         if ($version !== null && !Market::ValidVersion($version))
             throw new \RuntimeException("\"$version\" isn't a version.");
         $r = Proc::Run($version === null ? [$exe, 'update'] : [$exe, 'update', '--version', "v$version"], 600);

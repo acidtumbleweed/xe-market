@@ -4,21 +4,22 @@ namespace XeMarket;
 
 /**
  * The phpxe-desktop apps on this computer, read from what `<app> --install` records: installed.json in
- * ~/.local/share/phpxe-desktop/apps/<id>/ (just you) or /opt/phpxe-desktop/<id>/ (everyone), with its .desktop entry
- * for the name and description and its icon. Whatever installed them (xe-market or by hand), they show up here.
+ * ~/.local/share/phpxe-desktop/apps/<id>/ (just you) or /opt/phpxe-desktop/<id>/ (everyone; on Windows
+ * %LOCALAPPDATA%\phpxe-desktop\apps and Program Files, `Places::AppsDir`), with its .desktop entry for the name and
+ * description and its icon (Windows: the record's name, the .ico). Whatever installed them (xe-market or by hand),
+ * they show up here.
  */
 final class Installed
 {
     public function __construct(private ?string $userDir = null, private ?string $systemDir = null)
     {
         $this->userDir ??= self::UserDir();
-        $this->systemDir ??= '/opt/phpxe-desktop';
+        $this->systemDir ??= \Phpxe\Desktop\Places::AppsDir(true);
     }
 
     public static function UserDir(): string
     {
-        $data = getenv('XDG_DATA_HOME') ?: rtrim((string)getenv('HOME'), '/') . '/.local/share';
-        return $data . '/phpxe-desktop/apps';
+        return \Phpxe\Desktop\Places::AppsDir();
     }
 
     /** id => ['id', 'version', 'file', 'system', 'name', 'description', 'icon' (a file or ''), 'files', 'present', 'kind' (window|console), 'command', 'requires' (null = not recorded)] */
@@ -82,7 +83,8 @@ final class Installed
         $files = array_values(array_filter(is_array($r['files'] ?? null) ? $r['files'] : [], 'is_string'));
         $kind = ($r['kind'] ?? 'window') === 'console' ? 'console' : 'window';
         $command = is_string($r['command'] ?? null) && preg_match('~^[A-Za-z0-9._\-]{1,64}$~', $r['command']) ? $r['command'] : '';
-        $name = $r['id'];
+        // phpxe-desktop 0.5.7+ records the name (the only place it is on Windows); a .desktop entry overrides it.
+        $name = is_string($r['name'] ?? null) && trim($r['name']) !== '' ? trim($r['name']) : $r['id'];
         $description = '';
         // A console app has no menu entry: its name and description come from the file's own manifest.
         if ($kind === 'console' && is_file($r['file']))
@@ -104,7 +106,7 @@ final class Installed
                 if (preg_match('~^Comment=(.+)$~m', $entry, $m))
                     $description = trim($m[1]);
             }
-            elseif (str_ends_with($f, '.png') && str_contains($f, '/icons/') && is_file($f))
+            elseif ((str_ends_with($f, '.png') && str_contains($f, '/icons/') || str_ends_with($f, '.ico')) && is_file($f))
                 $icon = $f;
         }
         return [

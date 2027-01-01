@@ -30,6 +30,9 @@
                 },
                 "aarch64": {
                     "url": "https://github.com/acidtumbleweed/xe-developer/releases/latest/download/xe-developer-linux-aarch64"
+                },
+                "x86_64-windows": {
+                    "url": "https://github.com/acidtumbleweed/xe-developer/releases/latest/download/xe-developer-windows-x86_64.exe"
                 }
             },
             "screenshots": [
@@ -53,6 +56,9 @@
                     },
                     "aarch64": {
                         "url": "https://github.com/acidtumbleweed/xe-developer/releases/latest/download/xe-developer-fetched-linux-aarch64"
+                    },
+                    "x86_64-windows": {
+                        "url": "https://github.com/acidtumbleweed/xe-developer/releases/latest/download/xe-developer-fetched-windows-x86_64.exe"
                     }
                 },
                 "system": {
@@ -151,6 +157,9 @@
                 },
                 "aarch64": {
                     "url": "https://github.com/acidtumbleweed/xe-market/releases/latest/download/xe-market-linux-aarch64"
+                },
+                "x86_64-windows": {
+                    "url": "https://github.com/acidtumbleweed/xe-market/releases/latest/download/xe-market-windows-x86_64.exe"
                 }
             },
             "screenshots": [
@@ -174,6 +183,9 @@
                     },
                     "aarch64": {
                         "url": "https://github.com/acidtumbleweed/xe-market/releases/latest/download/xe-market-fetched-linux-aarch64"
+                    },
+                    "x86_64-windows": {
+                        "url": "https://github.com/acidtumbleweed/xe-market/releases/latest/download/xe-market-fetched-windows-x86_64.exe"
                     }
                 },
                 "system": {
@@ -210,6 +222,9 @@
                 },
                 "aarch64": {
                     "url": "https://github.com/acidtumbleweed/xe-control/releases/latest/download/xe-control-linux-aarch64"
+                },
+                "x86_64-windows": {
+                    "url": "https://github.com/acidtumbleweed/xe-control/releases/latest/download/xe-control-windows-x86_64.exe"
                 }
             },
             "screenshots": [
@@ -229,6 +244,9 @@
                     },
                     "aarch64": {
                         "url": "https://github.com/acidtumbleweed/xe-control/releases/latest/download/xe-control-fetched-linux-aarch64"
+                    },
+                    "x86_64-windows": {
+                        "url": "https://github.com/acidtumbleweed/xe-control/releases/latest/download/xe-control-fetched-windows-x86_64.exe"
                     }
                 },
                 "system": {
@@ -398,6 +416,9 @@
                 },
                 "aarch64": {
                     "url": "https://github.com/acidtumbleweed/xe-deploy/releases/latest/download/xe-deploy-linux-aarch64"
+                },
+                "x86_64-windows": {
+                    "url": "https://github.com/acidtumbleweed/xe-deploy/releases/latest/download/xe-deploy-windows-x86_64.exe"
                 }
             },
             "screenshots": [
@@ -421,6 +442,9 @@
                     },
                     "aarch64": {
                         "url": "https://github.com/acidtumbleweed/xe-deploy/releases/latest/download/xe-deploy-fetched-linux-aarch64"
+                    },
+                    "x86_64-windows": {
+                        "url": "https://github.com/acidtumbleweed/xe-deploy/releases/latest/download/xe-deploy-fetched-windows-x86_64.exe"
                     }
                 },
                 "system": {

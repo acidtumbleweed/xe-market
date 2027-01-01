@@ -480,6 +480,9 @@
                 },
                 "aarch64": {
                     "url": "https://github.com/acidtumbleweed/xe-agent/releases/latest/download/xe-agent-linux-aarch64"
+                },
+                "x86_64-windows": {
+                    "url": "https://github.com/acidtumbleweed/xe-agent/releases/latest/download/xe-agent-windows-x86_64.exe"
                 }
             },
             "screenshots": [
@@ -511,6 +514,9 @@
                     },
                     "aarch64": {
                         "url": "https://github.com/acidtumbleweed/xe-agent/releases/latest/download/xe-agent-fetched-linux-aarch64"
+                    },
+                    "x86_64-windows": {
+                        "url": "https://github.com/acidtumbleweed/xe-agent/releases/latest/download/xe-agent-fetched-windows-x86_64.exe"
                     }
                 },
                 "system": {

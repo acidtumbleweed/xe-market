@@ -46,17 +46,20 @@ final class Proc
         $p = proc_open($argv, [0 => ['file', self::Null(), 'r'], 1 => ['pipe', 'w'], 2 => ['redirect', 1]], $pipes, null, self::Env());
         if (!is_resource($p))
             return ['code' => 127, 'out' => 'It couldn\'t be started.'];
-        stream_set_blocking($pipes[1], false);
+        // Windows can't select() on a pipe: PHP's reads there wait for data on their own, a while at most.
+        $select = !\Phpxe\Desktop\Places::IsWindows();
+        if ($select)
+            stream_set_blocking($pipes[1], false);
         $out = '';
         $until = time() + $timeout;
         while (true)
         {
             $read = [$pipes[1]];
             $w = $e = null;
-            if (@stream_select($read, $w, $e, 1) > 0)
+            if (!$select || @stream_select($read, $w, $e, 1) > 0)
             {
                 $chunk = fread($pipes[1], 65536);
-                if ($chunk === '' && feof($pipes[1]))
+                if (($chunk === '' || $chunk === false) && feof($pipes[1]))
                     break;
                 $out .= (string)$chunk;
             }

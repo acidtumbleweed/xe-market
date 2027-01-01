@@ -19,6 +19,7 @@ use XeMarket\Proc;
 use XeMarket\Settings;
 use XeMarket\Signature;
 use XeMarket\Updates;
+use Phpxe\Desktop\Places;
 
 require __DIR__ . '/../vendor/autoload.php';
 
@@ -26,8 +27,20 @@ $tmp = sys_get_temp_dir() . '/xe-market-tests-' . getmypid();
 @mkdir($tmp, 0777, true);
 $home = "$tmp/home";
 @mkdir($home, 0777, true);
-foreach (['HOME' => $home, 'XDG_DATA_HOME' => "$home/.local/share", 'XDG_CONFIG_HOME' => "$home/.config", 'XDG_CACHE_HOME' => "$home/.cache"] as $k => $v)
+// Every folder the library reads is under $tmp: HOME and XDG_* (Linux), and on Windows the profile folders too.
+$env = ['HOME' => $home, 'XDG_DATA_HOME' => "$home/.local/share", 'XDG_CONFIG_HOME' => "$home/.config", 'XDG_CACHE_HOME' => "$home/.cache"];
+if (Places::IsWindows())
+    $env += ['USERPROFILE' => $home, 'APPDATA' => "$home/AppData/Roaming", 'LOCALAPPDATA' => "$home/AppData/Local", 'ProgramData' => "$tmp/ProgramData", 'ProgramFiles' => "$tmp/Program Files"];
+foreach ($env as $k => $v)
     putenv("$k=$v");
+if (!str_starts_with(Places::AppsDir(), $tmp) || !str_starts_with(Places::ToolConfig(), $tmp))
+{
+    fwrite(STDERR, 'The tests would touch this computer\'s own phpxe-desktop folders (' . Places::AppsDir() . "): stopping.\n");
+    exit(2);
+}
+// Windows can't start a shell script as a program: the fake apps' work is done in PHP there (run_app).
+if (Places::IsWindows())
+    Proc::$runner = run_app(...);
 
 $passed = 0;
 $failed = 0;
@@ -135,6 +148,73 @@ function fake_app(string $file, string $id, string $version, string $name = 'Fak
     chmod($file, 0755);
 }
 
+/** Removes a folder and everything in it (the tests' own temp folders; there's no rm -rf on Windows). */
+function rm_rf(string $path): void
+{
+    if (is_link($path) || is_file($path))
+    {
+        @unlink($path);
+        return;
+    }
+    if (!is_dir($path))
+        return;
+    foreach (scandir($path) ?: [] as $n)
+        if ($n !== '.' && $n !== '..')
+            rm_rf("$path/$n");
+    @rmdir($path);
+}
+
+/**
+ * Runs an app file the way Proc::Run does, except a fake app (fake_app) on Windows, where a shell script can't be
+ * started as a program: what its script would do is done here instead (the same record in the same places).
+ */
+function run_app(array $argv): array
+{
+    $file = $argv[0];
+    if (Places::IsWindows() && is_file($file) && str_starts_with((string)file_get_contents($file, false, null, 0, 9), '#!/bin/sh'))
+    {
+        $m = Payload::Manifest($file);
+        $console = ($m['kind'] ?? 'window') === 'console';
+        $base = Places::AppsDir() . '/' . $m['id'];
+        $entry = Places::DataRoot() . "/applications/{$m['id']}.desktop";
+        if (($argv[1] ?? '') === ($console ? '--phpxe-install' : '--install'))
+        {
+            @mkdir($base, 0777, true);
+            @mkdir(dirname($entry), 0777, true);
+            copy($file, "$base/fake");
+            $record = ['id' => $m['id'], 'version' => $m['version'], 'file' => "$base/fake", 'system' => false, 'files' => []];
+            if ($console)
+                $record += ['kind' => 'console', 'command' => 'fakecmd'];
+            else
+            {
+                file_put_contents($entry, "[Desktop Entry]\nName={$m['name']}\nComment=A fake app\n");
+                $record['files'] = [$entry];
+            }
+            if (!empty($m['requires']))
+                $record['requires'] = $m['requires'];
+            file_put_contents("$base/installed.json", json_encode($record));
+            return ['code' => 0, 'out' => "{$m['name']} is installed"];
+        }
+        if (($argv[1] ?? '') === ($console ? '--phpxe-uninstall' : '--uninstall'))
+        {
+            @unlink($entry);
+            rm_rf($base);
+            return ['code' => 0, 'out' => 'uninstalled ' . ($argv[2] ?? '')];
+        }
+        return ['code' => 0, 'out' => ''];
+    }
+    $runner = Proc::$runner;
+    Proc::$runner = null;
+    try
+    {
+        return Proc::Run($argv);
+    }
+    finally
+    {
+        Proc::$runner = $runner;
+    }
+}
+
 // ---------------------------------------------------------------------------------------------------------------
 
 test('Signature: a good signature passes; a changed file, a forged one and junk fail; endorsements', function () use ($tmp) {
@@ -191,7 +271,7 @@ test('Market: lists are cleaned (ids, https only, arches, keys); the first sourc
     same('', $s['apps'][1]['icon']);
     same('', $s['apps'][1]['downloads']['aarch64']['sha256']);
     ok(Market::Parse('{"apps": []}', 'https://e.com/x')['error'] !== '', 'needs the format');
-    $apps = (new Market(new Settings('/dev/null/none'), '/tmp'))->Apps(false, [$s, ['name' => 'Other', 'url' => 'u', 'apps' => [['id' => 'com.example.a', 'name' => 'Other A'] + $s['apps'][0]]]]);
+    $apps = (new Market(new Settings($GLOBALS['tmp'] . '/none/settings.json'), $GLOBALS['tmp'] . '/none/cache'))->Apps(false, [$s, ['name' => 'Other', 'url' => 'u', 'apps' => [['id' => 'com.example.a', 'name' => 'Other A'] + $s['apps'][0]]]]);
     same('A', $apps['com.example.a']['name']);
     same('Test', $apps['com.example.a']['source']);
 });
@@ -619,7 +699,7 @@ test('Listings: requires (the command or app ids, real ranges) and changes (text
     same(['phpxe-desktop' => '>=0.5.7', 'com.example.agent' => '^0.2'], $a['requires']);
     same("Fixed:\n- the <b>thing</b> \n\n- another", $a['changes'], 'text as text: the page never treats it as HTML');
     same(['com.example.agent' => '^0.1'], $a['versions'][0]['requires']);
-    $v = (new Market(new Settings('/dev/null/none'), '/tmp'))->Versions($a + ['source' => 'T', 'sourceUrl' => 'u', 'packed' => false]);
+    $v = (new Market(new Settings($GLOBALS['tmp'] . '/none/settings.json'), $GLOBALS['tmp'] . '/none/cache'))->Versions($a + ['source' => 'T', 'sourceUrl' => 'u', 'packed' => false]);
     same(['2.0.0', '1.0.0'], array_column($v['versions'], 'version'), 'the listed version joins its older ones');
     same(['Fixed:', 'First.'], array_map(fn($x) => strtok($x['changes'], "\n"), $v['versions']));
     same(str_repeat('x', Market::MAX_CHANGES - 1) . '…', Market::Changes(str_repeat('x', 9000)));
@@ -671,16 +751,7 @@ test('Needs: the command and needed apps come first, at versions every app can u
             $updates++;
             return ['code' => 0, 'out' => "phpxe-desktop → $newest"];
         }
-        $runner = Proc::$runner;
-        Proc::$runner = null;
-        try
-        {
-            return Proc::Run($argv);
-        }
-        finally
-        {
-            Proc::$runner = $runner;
-        }
+        return run_app($argv);
     };
     try
     {
@@ -762,8 +833,8 @@ test('Needs: the command and needed apps come first, at versions every app can u
         Proc::$runner = function (array $argv) use (&$kept, $tmp) {
             same(['/usr/local/bin/phpxe-desktop', 'update', '--version', 'v0.5.6', '--keep'], $argv);
             @mkdir("$tmp/kept/0.5.6", 0777, true);
-            file_put_contents("$tmp/kept/0.5.6/phpxe-desktop", "#!/bin/sh\n");
-            chmod("$tmp/kept/0.5.6/phpxe-desktop", 0755);
+            file_put_contents("$tmp/kept/0.5.6/" . Places::Exe('phpxe-desktop'), "#!/bin/sh\n");
+            chmod("$tmp/kept/0.5.6/" . Places::Exe('phpxe-desktop'), 0755);
             $kept[] = '0.5.6';
             return ['code' => 0, 'out' => 'Kept'];
         };
@@ -846,10 +917,16 @@ test('Pinning rules', function () {
     same(['b', 'c'], Apps::NextPinned(['a', 'b'], ['c', 'b'], $sig('c', ['c', 'b'])), 'a rotation');
 });
 
+test('Proc: runs a program to the end and gathers what it prints (both streams) and its exit code', function () {
+    $r = run_app([PHP_BINARY, '-r', "echo 'out'; fwrite(STDERR, 'err'); exit(3);"]);
+    same(3, $r['code']);
+    ok(str_contains($r['out'], 'out') && str_contains($r['out'], 'err'), 'stdout and stderr together: ' . $r['out']);
+});
+
 test('Installed: lists apps installed by hand too; one whose file is gone is still removable', function () use ($tmp) {
-    $dir = getenv('XDG_DATA_HOME') . '/phpxe-desktop/apps/com.example.hand';
+    $dir = Places::AppsDir() . '/com.example.hand';
     @mkdir($dir, 0777, true);
-    $desktop = getenv('XDG_DATA_HOME') . '/applications/com.example.hand.desktop';
+    $desktop = Places::DataRoot() . '/applications/com.example.hand.desktop';
     @mkdir(dirname($desktop), 0777, true);
     file_put_contents($desktop, "[Desktop Entry]\nName=By Hand\n");
     file_put_contents("$dir/installed.json", json_encode(['id' => 'com.example.hand', 'version' => '2.0', 'file' => "$dir/gone", 'system' => false, 'files' => [$desktop]]));
@@ -939,7 +1016,8 @@ test('Screenshots: cleaned (https, captions, at most 8), only real images served
 });
 
 // A real app, built and signed by phpxe-desktop, installed and uninstalled.
-$tool = getenv('PHPXE_DESKTOP') ?: trim((string)shell_exec('command -v phpxe-desktop 2>/dev/null'));
+// (Linux only: the launcher on Windows keeps its key and apps in the real profile folders, not the tests'.)
+$tool = Places::IsWindows() ? '' : (getenv('PHPXE_DESKTOP') ?: trim((string)shell_exec('command -v phpxe-desktop 2>/dev/null')));
 if ($tool !== '' && is_executable($tool) && str_contains((string)shell_exec(escapeshellarg($tool) . ' --help 2>&1'), 'sign'))
     test('A real phpxe-desktop app: build --protect pack --sign, install, a new main key vouched for by the backup, uninstall', function () use ($tool, $tmp) {
         $src = "$tmp/real";
@@ -992,9 +1070,11 @@ if ($tool !== '' && is_executable($tool) && str_contains((string)shell_exec(esca
         same(null, (new Installed())->Find($id));
         Http::$transport = null;
     });
+elseif (Places::IsWindows())
+    echo "- (the real-app test is for Linux: the launcher on Windows wouldn't keep to the tests' folders)\n";
 else
     echo "- (no phpxe-desktop with signing on PATH: the real-app test is skipped)\n";
 
-exec('rm -rf ' . escapeshellarg($tmp));
+rm_rf($tmp);
 echo "\n$passed passed" . ($failed ? ", $failed failed" : '') . "\n";
 exit($failed ? 1 : 0);

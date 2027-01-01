@@ -77,8 +77,12 @@ components/ → build/ by `composer build`), plain JS in public/js/market.js, se
   docs/PUBLISHING.md = how another organisation publishes with no access here (xe-developer writes release.yml,
   bin/release.sh and a scheduled phpxe-update.yml into every app → xe-deploy keys/release → a list of theirs or a PR
   here; phpxe's notify only reaches its own account's repositories): keep it true when any of those flows changes.
-- Tests (must stay green): `composer test` (with phpxe-desktop on PATH or env PHPXE_DESKTOP it also builds, signs,
-  installs and uninstalls a real app; HOME/XDG_* point at a temp folder). Browser: `php -S 127.0.0.1:8170 -t public`
+- Tests (must stay green): `composer test` on Linux and Windows (on Linux with phpxe-desktop on PATH or env
+  PHPXE_DESKTOP it also builds, signs, installs and uninstalls a real app; HOME/XDG_* and, on Windows, USERPROFILE/
+  APPDATA/LOCALAPPDATA/ProgramData/ProgramFiles point at a temp folder, and the run stops if `Places::AppsDir()` isn't
+  under it: a test must never touch this computer's apps. The fake apps are shell scripts with a payload; Windows can't
+  start those, so there `Proc::$runner` = `run_app()` does their install/uninstall in PHP, and anything that isn't a
+  fake runs for real: use `run_app($argv)`, never `Proc::Run` with the runner nulled, when a test runs a fake itself). Browser: `php -S 127.0.0.1:8170 -t public`
   (no router script) with `XEMARKET_DATA`/`XEMARKET_CACHE`/`HOME` in a scratch folder + Playwright. A real window:
   `phpxe-desktop build . --mode system -o /tmp/x`, then xvfb-run with `.install-declined` in its data folder.
 - **The phpxe-desktop PHP library comes from composer.lock**, not from the untracked vendor/ folder: a change that needs newer

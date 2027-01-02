@@ -350,6 +350,9 @@
                 },
                 "aarch64": {
                     "url": "https://github.com/acidtumbleweed/xe-cell/releases/latest/download/xe-cell-linux-aarch64"
+                },
+                "x86_64-windows": {
+                    "url": "https://github.com/acidtumbleweed/xe-cell/releases/latest/download/xe-cell-windows-x86_64.exe"
                 }
             },
             "screenshots": [
@@ -381,6 +384,9 @@
                     },
                     "aarch64": {
                         "url": "https://github.com/acidtumbleweed/xe-cell/releases/latest/download/xe-cell-fetched-linux-aarch64"
+                    },
+                    "x86_64-windows": {
+                        "url": "https://github.com/acidtumbleweed/xe-cell/releases/latest/download/xe-cell-fetched-windows-x86_64.exe"
                     }
                 },
                 "system": {
@@ -553,6 +559,9 @@
                 },
                 "aarch64": {
                     "url": "https://github.com/acidtumbleweed/xe-tube/releases/latest/download/xe-tube-linux-aarch64"
+                },
+                "x86_64-windows": {
+                    "url": "https://github.com/acidtumbleweed/xe-tube/releases/latest/download/xe-tube-windows-x86_64.exe"
                 }
             },
             "screenshots": [
@@ -588,6 +597,9 @@
                     },
                     "aarch64": {
                         "url": "https://github.com/acidtumbleweed/xe-tube/releases/latest/download/xe-tube-fetched-linux-aarch64"
+                    },
+                    "x86_64-windows": {
+                        "url": "https://github.com/acidtumbleweed/xe-tube/releases/latest/download/xe-tube-fetched-windows-x86_64.exe"
                     }
                 },
                 "system": {
@@ -690,6 +702,9 @@
                 },
                 "aarch64": {
                     "url": "https://github.com/acidtumbleweed/xe-shader/releases/latest/download/xe-shader-linux-aarch64"
+                },
+                "x86_64-windows": {
+                    "url": "https://github.com/acidtumbleweed/xe-shader/releases/latest/download/xe-shader-windows-x86_64.exe"
                 }
             },
             "screenshots": [
@@ -733,6 +748,9 @@
                     },
                     "aarch64": {
                         "url": "https://github.com/acidtumbleweed/xe-shader/releases/latest/download/xe-shader-fetched-linux-aarch64"
+                    },
+                    "x86_64-windows": {
+                        "url": "https://github.com/acidtumbleweed/xe-shader/releases/latest/download/xe-shader-fetched-windows-x86_64.exe"
                     }
                 },
                 "system": {
@@ -769,6 +787,9 @@
                 },
                 "aarch64": {
                     "url": "https://github.com/acidtumbleweed/xe-fab/releases/latest/download/xe-fab-linux-aarch64"
+                },
+                "x86_64-windows": {
+                    "url": "https://github.com/acidtumbleweed/xe-fab/releases/latest/download/xe-fab-windows-x86_64.exe"
                 }
             },
             "screenshots": [
@@ -800,6 +821,9 @@
                     },
                     "aarch64": {
                         "url": "https://github.com/acidtumbleweed/xe-fab/releases/latest/download/xe-fab-fetched-linux-aarch64"
+                    },
+                    "x86_64-windows": {
+                        "url": "https://github.com/acidtumbleweed/xe-fab/releases/latest/download/xe-fab-fetched-windows-x86_64.exe"
                     }
                 },
                 "system": {

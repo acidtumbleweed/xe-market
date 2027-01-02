@@ -86,6 +86,9 @@ everyone (`/opt`) are listed, but only an administrator can change them.
 
 ## On Windows
 
+Discover has a **Works on** filter: This computer (the default), Linux, Windows or All, with how many listed apps
+each holds. An app's details say which systems it has builds for.
+
 xe-market comes with phpxe-desktop's installer (`install.ps1`) and is in the Start Menu; it keeps running in the
 notification area (right-click its icon → Quit). It offers the apps whose listing has a Windows file
 (`x86_64-windows`) and says "no build for this computer" for the rest. Installs go to

@@ -32,6 +32,20 @@ final class Market
     {
     }
 
+    /**
+     * The systems a listing's `downloads` cover, for the store's filter: "linux" (a bare architecture) and/or
+     * "windows" (a key ending -windows), in that order.
+     * @return list<string>
+     */
+    public static function Systems(array $downloads): array
+    {
+        $found = [];
+        foreach (array_keys($downloads) as $key)
+            if (in_array($key, self::ARCHES, true))
+                $found[str_ends_with((string)$key, '-windows') ? 'windows' : 'linux'] = true;
+        return array_values(array_filter(['linux', 'windows'], fn($s) => isset($found[$s])));
+    }
+
     /** This computer's `downloads` key: x86_64 or aarch64 on Linux, x86_64-windows or aarch64-windows on Windows. */
     public static function Arch(): string
     {

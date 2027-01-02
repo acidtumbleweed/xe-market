@@ -276,6 +276,13 @@ test('Market: lists are cleaned (ids, https only, arches, keys); the first sourc
     same('Test', $apps['com.example.a']['source']);
 });
 
+test('Market: the systems a listing covers, for the Works on filter', function () {
+    same(['linux'], Market::Systems(['x86_64' => [], 'aarch64' => []]));
+    same(['linux', 'windows'], Market::Systems(['x86_64-windows' => [], 'x86_64' => []]));
+    same(['windows'], Market::Systems(['aarch64-windows' => []]));
+    same([], Market::Systems(['riscv' => []]));
+});
+
 test('Settings and sources: add (read first), move, remove, reset', function () use ($tmp) {
     $settings = new Settings("$tmp/sources/settings.json");
     $market = new Market($settings, "$tmp/sources/cache");

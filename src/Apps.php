@@ -57,6 +57,7 @@ final class Apps
                 $apps[] = $this->Describe(null, $i, $arch);
         return [
             'arch' => $arch,
+            'system' => str_ends_with($arch, '-windows') ? 'windows' : 'linux',
             'apps' => $apps,
             'sources' => array_map(fn($s) => array_diff_key($s, ['apps' => 1]) + ['count' => count($s['apps'])], $sources),
             'defaultSources' => $this->market->Sources() === Market::DEFAULT_SOURCES,
@@ -114,6 +115,9 @@ final class Apps
             'kind' => $i['kind'] ?? ($a['kind'] ?? 'window'),
             'version' => $a['version'] ?? '',
             'size' => $a['downloads'][$arch]['size'] ?? 0,
+            // The systems it has a build for (the store's "Works on" filter), and whether this computer is one.
+            'systems' => $a === null ? [] : Market::Systems($a['downloads'] ?? []),
+            'forThis' => $a === null || isset($a['downloads'][$arch]),
             // The kind of file it installs (Market::BUILDS) and the ones its listing offers for this computer.
             'build' => $a['build'] ?? null,
             'defaultBuild' => $a['defaultBuild'] ?? null,

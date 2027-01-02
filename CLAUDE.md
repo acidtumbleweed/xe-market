@@ -94,3 +94,6 @@ components/ → build/ by `composer build`), plain JS in public/js/market.js, se
 - **The phpxe-desktop PHP library comes from composer.lock**, not from the untracked vendor/ folder: a change that needs newer
   `php/src` code (`Places`, `Desktop::Start`…) needs `composer update acidtumbleweed/phpxe-desktop` and the lock committed
   before the release, else the built app throws "Class … not found" while the checkout works.
+- **Works on filter** (Discover): `Market::Systems($downloads)` = linux and/or windows from the listing's keys; each app
+  carries `systems` + `forThis`, the list `system`; market.js `worksOn(app, state.system)` (here | linux | windows |
+  all, kept in localStorage `xe-market-system`; installed apps always show).

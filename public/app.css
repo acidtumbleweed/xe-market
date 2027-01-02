@@ -59,7 +59,7 @@ input:focus-visible, button:focus-visible, .card:focus-visible { outline: 2px so
 .main { flex: 1; overflow: auto; padding: 20px; }
 .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; justify-content: space-between; margin-bottom: 14px; }
 .bar p { margin: 0; flex: 1 1 320px; }
-.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+.chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 14px; }
 .pill { border-radius: 999px; padding: 3px 12px; }
 .pill.active { border-color: var(--accent); color: var(--accent); }
 

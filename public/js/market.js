@@ -34,7 +34,7 @@ function toast(text, bad = false) {
   toastTimer = setTimeout(() => (t.hidden = true), bad ? 9000 : 4000);
 }
 
-const state = { data: null, tab: 'discover', category: '', query: '', busy: new Set(), updates: {}, checking: true };
+const state = { data: null, tab: 'discover', category: '', system: localStorage.getItem('xe-market-system') || 'here', query: '', busy: new Set(), updates: {}, checking: true };
 
 function size(bytes) {
   if (!bytes) return '';
@@ -111,10 +111,19 @@ function card(app) {
       h('span', { class: 'spacer' }), buttons(app)));
 }
 
+// The "Works on" filter: here = this computer (its system and processor), linux / windows = any build for that
+// system, all = everything listed. An installed app always shows.
+function worksOn(app, system) {
+  if (system === 'all' || app.installed) return true;
+  return system === 'here' ? app.forThis : app.systems.includes(system);
+}
+
+const SYSTEMS = { linux: 'Linux', windows: 'Windows' };
+
 function visible(app) {
   const q = state.query.toLowerCase();
   if (q && !`${app.name} ${app.summary} ${app.description} ${app.publisher} ${app.categories.join(' ')}`.toLowerCase().includes(q)) return false;
-  if (state.tab === 'discover') return app.listed && (!state.category || app.categories.includes(state.category));
+  if (state.tab === 'discover') return app.listed && (!state.category || app.categories.includes(state.category)) && worksOn(app, state.system);
   return !!app.installed;
 }
 
@@ -132,6 +141,13 @@ function render() {
   $('[data-categories]').replaceChildren(...(cats.length ? ['', ...cats] : []).map((c) =>
     h('button', { type: 'button', class: `pill${state.category === c ? ' active' : ''}`, onclick: () => { state.category = c; render(); } }, c || 'All')));
 
+  const listed = d.apps.filter((a) => a.listed);
+  const choices = [['here', 'This computer'], ['linux', 'Linux'], ['windows', 'Windows'], ['all', 'All']];
+  $('[data-systems]').replaceChildren(h('span', { class: 'muted small' }, 'Works on'), ...choices.map(([key, label]) =>
+    h('button', { type: 'button', class: `pill${state.system === key ? ' active' : ''}`, 'aria-pressed': String(state.system === key),
+      onclick: () => { state.system = key; localStorage.setItem('xe-market-system', key); render(); } },
+      `${label} ${listed.filter((a) => worksOn(a, key)).length}`)));
+
   for (const tab of ['discover', 'installed']) {
     const grid = $(`[data-grid="${tab}"]`);
     if (state.tab !== tab) continue;
@@ -139,7 +155,7 @@ function render() {
     if (tab === 'installed') apps.sort((a, b) => hasUpdate(b) - hasUpdate(a) || a.name.localeCompare(b.name));
     if (tab === 'installed') api('/api/storage').then((r) => { $('[data-storage-total]').textContent = r.total ? `They take ${size(r.total)} in all (files, the copies they run from, caches, data, and each shared PHP once).` : ''; }).catch(() => {});
     grid.replaceChildren(...(apps.length ? apps.map(card) : [h('p', { class: 'muted empty' },
-      state.query ? 'Nothing matches that.' : tab === 'installed' ? 'No phpxe-desktop apps are installed yet.' : 'The sources list no apps (see Sources).')]));
+      state.query ? 'Nothing matches that.' : tab === 'discover' && listed.length ? 'Nothing listed here works on that yet: choose All to see everything.' : tab === 'installed' ? 'No phpxe-desktop apps are installed yet.' : 'The sources list no apps (see Sources).')]));
   }
   renderSwitchAll(installed);
   renderUpdateAll();
@@ -230,6 +246,7 @@ function details(app) {
     ['Publisher keys', app.keys.map((k) => `${k.slice(0, 12)}…${k.slice(-6)}${app.pinned.includes(k) ? ' (trusted)' : ''}`).join('\n')],
     ['Command', app.installed?.kind === 'console' ? `${app.installed.command}  (run it in a terminal; ${app.installed.command} --help for more)` : ''],
     ['Kind', app.kind === 'console' ? 'Command-line app (no window)' : ''],
+    ['Works on', (app.systems || []).map((s) => SYSTEMS[s]).join(', ')],
     ['Needs', needsText(app.requires)],
     ['Needed by', (app.neededBy || []).join(', ')],
     ['Installed at', app.installed?.file],

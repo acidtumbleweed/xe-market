@@ -95,6 +95,9 @@
                 },
                 "aarch64": {
                     "url": "https://github.com/acidtumbleweed/xe-photo/releases/latest/download/xe-photo-linux-aarch64"
+                },
+                "x86_64-windows": {
+                    "url": "https://github.com/acidtumbleweed/xe-photo/releases/latest/download/xe-photo-windows-x86_64.exe"
                 }
             },
             "screenshots": [
@@ -122,6 +125,9 @@
                     },
                     "aarch64": {
                         "url": "https://github.com/acidtumbleweed/xe-photo/releases/latest/download/xe-photo-fetched-linux-aarch64"
+                    },
+                    "x86_64-windows": {
+                        "url": "https://github.com/acidtumbleweed/xe-photo/releases/latest/download/xe-photo-fetched-windows-x86_64.exe"
                     }
                 },
                 "system": {
